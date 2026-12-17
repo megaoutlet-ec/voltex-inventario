@@ -1,7 +1,7 @@
 // Reglas de seguridad de Firestore para VOLTEX
 // (las mismas de la guía de Electro Alarmas, sección 5)
 //
-// ⚠ ANTES DE PUBLICAR: reemplaza CAMBIAR@correo.com por el correo
+// ⚠ ANTES DE PUBLICAR: reemplaza mateosandoval099@gmail.com por el correo
 // del dueño de VOLTEX. Debe ser EXACTAMENTE el mismo correo que pongas
 // en OWNER_EMAIL dentro de inventario-nube.html.
 //
@@ -14,7 +14,7 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function isOwner() {
-      return signedIn() && request.auth.token.email == "CAMBIAR@correo.com";
+      return signedIn() && request.auth.token.email == "mateosandoval099@gmail.com";
     }
     function rolePath() {
       return /databases/$(database)/documents/usuarios/$(request.auth.uid);
