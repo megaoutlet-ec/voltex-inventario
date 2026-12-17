@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOLTEX — Inventario y punto de venta</title>
+<style>
+  :root{
+    --negro:#05070c; --panel:#0b101c; --panel2:#101828; --borde:#1d2c47;
+    --azul:#0090ff; --azul2:#00c2ff; --rojo:#e50914; --plata:#d7dee9;
+    --gris:#8fa3bd; --verde:#25d366; --amarillo:#ffd400;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#0a2a52 0,var(--negro) 55%);color:var(--plata);min-height:100vh}
+  header{background:linear-gradient(180deg,#0d1526,#070b14);border-bottom:3px solid var(--azul);padding:12px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  .logo{font-size:34px;font-weight:900;font-style:italic;letter-spacing:1px;color:#fff;text-shadow:0 2px 0 #5b6b82,0 0 18px rgba(0,144,255,.55)}
+  .logo .x{color:var(--azul2)}
+  .sub{font-size:13px;color:var(--gris)}
+  .sub b{color:var(--plata)}
+  .pill{background:#0a2a52;border:1px solid var(--azul);color:#bfe6ff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:bold}
+  .pill.local{background:#4a3800;border-color:var(--amarillo);color:#ffe97a}
+  #bannerLocal{display:none;background:linear-gradient(90deg,#6b5200,#a37f00);color:#fff8d6;padding:10px 18px;font-weight:bold;text-align:center}
+  #bannerMigracion{display:none;background:#0d4d2a;color:#d9ffe6;padding:10px 18px;text-align:center;font-weight:bold}
+  nav{display:flex;gap:8px;padding:12px 18px 0;flex-wrap:wrap}
+  nav button{background:var(--panel2);color:var(--plata);border:1px solid var(--borde);border-bottom:none;border-radius:10px 10px 0 0;padding:12px 22px;font-size:16px;font-weight:bold;cursor:pointer}
+  nav button.activa{background:linear-gradient(180deg,#0d3a6e,#0a2a52);color:#fff;border-color:var(--azul)}
+  main{padding:18px;max-width:1200px;margin:0 auto}
+  section.tab{display:none;background:rgba(11,16,28,.92);border:1px solid var(--borde);border-radius:0 14px 14px 14px;padding:18px}
+  section.tab.activa{display:block}
+  h2{margin:4px 0 14px;color:#fff;font-style:italic}
+  h3{color:#fff;margin:18px 0 8px}
+  .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+  .campo{display:flex;flex-direction:column;gap:4px}
+  label{font-size:12px;color:var(--gris);font-weight:bold;text-transform:uppercase;letter-spacing:.4px}
+  input,select{background:#060b16;border:1px solid var(--borde);color:#fff;border-radius:8px;padding:10px 12px;font-size:16px}
+  input:focus,select:focus{outline:2px solid var(--azul);border-color:var(--azul)}
+  button.btn{background:linear-gradient(180deg,#0d6fd1,#0858a8);color:#fff;border:1px solid var(--azul2);border-radius:9px;padding:11px 18px;font-size:15px;font-weight:bold;cursor:pointer}
+  button.btn:hover{filter:brightness(1.15)}
+  button.btn.rojo{background:linear-gradient(180deg,#c40d18,#8f0811);border-color:#ff5560}
+  button.btn.gris{background:#1a2740;border-color:var(--borde)}
+  button.btn.verde{background:linear-gradient(180deg,#1db954,#128c3e);border-color:var(--verde)}
+  button.mini{padding:5px 11px;font-size:14px;border-radius:7px}
+  table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+  th{background:#0a2a52;color:#fff;text-align:left;padding:9px 10px;border-bottom:2px solid var(--azul)}
+  td{padding:8px 10px;border-bottom:1px solid var(--borde);vertical-align:middle}
+  tr.bajo td{background:rgba(229,9,20,.13)}
+  .alerta{color:#ff8a91;font-weight:bold;font-size:12px}
+  .tarjeta{background:var(--panel2);border:1px solid var(--borde);border-left:5px solid var(--azul);border-radius:12px;padding:14px 18px;margin:12px 0}
+  .tarjeta .grande{font-size:30px;font-weight:900;color:#fff}
+  #panelVenta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#0a2a52,#071426);border:1px solid var(--azul);border-radius:14px;padding:16px 20px;margin-bottom:16px}
+  #totalVenta{font-size:42px;font-weight:900;color:#fff}
+  #btnCobrar{font-size:24px;padding:16px 44px;background:linear-gradient(180deg,#1db954,#0f7a34);border-color:var(--verde)}
+  #scanInput{width:100%;font-size:22px;padding:16px;border:2px solid var(--azul);text-align:center}
+  .info{color:var(--gris);font-size:14px}
+  #factorInfo{color:var(--amarillo);font-weight:bold;font-size:14px;min-height:18px}
+  #loginView{max-width:430px;margin:60px auto;background:rgba(11,16,28,.95);border:1px solid var(--azul);border-radius:16px;padding:30px;text-align:center;box-shadow:0 0 40px rgba(0,144,255,.25)}
+  #loginView input{width:100%;margin:7px 0}
+  #loginError{color:#ff8a91;font-weight:bold;min-height:20px}
+  .oculto{display:none!important}
+  #voucher{display:none}
+  @media print{
+    body>*{display:none!important}
+    #voucher{display:block!important;width:80mm;margin:0;padding:4mm 3mm;background:#fff;color:#000;font-family:'Courier New',monospace;font-size:13px}
+    #voucher h1{font-size:26px;margin:0;text-align:center;font-family:Arial,sans-serif;font-style:italic}
+    #voucher .centro{text-align:center}
+    #voucher table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+    #voucher td{border:none;padding:2px 0;color:#000}
+    #voucher .linea{border-top:1px dashed #000;margin:6px 0}
+    #voucher .total{font-size:17px;font-weight:bold}
+    @page{size:80mm auto;margin:0}
+  }
+</style>
+</head>
+<body>
+
+<div id="bannerLocal">⚠ Modo local — falta conectar Firebase. Los datos se guardan solo en este navegador.</div>
+<div id="bannerMigracion">Hay productos guardados en este navegador. <button class="btn mini verde" id="btnSubirNube">⬆ Subirlos a la nube</button></div>
+
+<div id="loginView">
+  <div class="logo">VOLTE<span class="x">X</span></div>
+  <div class="sub"><b>TECNOLOGÍA AUTOMOTRIZ</b><br>Tu vehículo en las mejores manos<br>WhatsApp 096 295 7080</div>
+  <h2>Inventario y punto de venta</h2>
+  <div id="loginForm">
+    <input id="login-email" type="email" placeholder="Correo" value="CAMBIAR@correo.com" autocomplete="username">
+    <input id="login-pass" type="password" placeholder="Contraseña" autocomplete="current-password">
+    <div id="loginError"></div>
+    <button class="btn" id="btnLogin" style="width:100%">Ingresar</button>
+  </div>
+  <div id="localForm" class="oculto">
+    <p class="info">Todavía no está conectado Firebase. Puedes probar el sistema en modo local; los datos quedan en este navegador.</p>
+    <button class="btn verde" id="btnEntrarLocal" style="width:100%">Entrar en modo local</button>
+  </div>
+</div>
+
+<div id="appView" class="oculto">
+  <header>
+    <div>
+      <div class="logo">VOLTE<span class="x">X</span></div>
+      <div class="sub"><b>TECNOLOGÍA AUTOMOTRIZ</b> · Tu vehículo en las mejores manos · WhatsApp 096 295 7080</div>
+    </div>
+    <div class="fila" style="align-items:center">
+      <span class="pill" id="statusPill">…</span>
+      <button class="btn mini gris" id="btnSalir">Salir</button>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="inventario" id="tabBtn-inventario">📦 Inventario</button>
+    <button data-tab="cobrar" id="tabBtn-cobrar">🛒 Cobrar</button>
+    <button data-tab="ventas" id="tabBtn-ventas">🧾 Ventas</button>
+    <button data-tab="usuarios" id="tabBtn-usuarios">👥 Usuarios</button>
+  </nav>
+
+  <main>
+    <!-- INVENTARIO -->
+    <section class="tab" id="tab-inventario">
+      <h2>Inventario</h2>
+      <div class="tarjeta"><div class="info">Valor en stock (a costo)</div><div class="grande" id="stockValue">$0,00</div><div class="info" id="stockResumen"></div></div>
+
+      <h3 id="formTitulo">Agregar producto</h3>
+      <div class="fila">
+        <div class="campo"><label>Código</label><input id="p-code" size="16" placeholder="Escanea o escribe"></div>
+        <div class="campo"><label>Descripción</label><input id="p-name" size="30"></div>
+        <div class="campo"><label>Categoría</label><input id="p-cat" size="18"></div>
+        <div class="campo"><label>Precio costo $</label><input id="p-cost" size="10" inputmode="decimal" placeholder="0,00"></div>
+        <div class="campo"><label>Precio venta $</label><input id="p-price" size="10" inputmode="decimal" placeholder="0,00"></div>
+        <div class="campo"><label>Existencia</label><input id="p-stock" size="8" inputmode="numeric" value="0"></div>
+        <div class="campo"><label>Stock mínimo</label><input id="p-min" size="8" inputmode="numeric" value="1"></div>
+        <button class="btn" id="btnGuardarProducto">Guardar</button>
+        <button class="btn gris oculto" id="btnCancelarEdicion">Cancelar</button>
+      </div>
+      <div id="factorInfo"></div>
+      <p class="info">Regla VOLTEX: al escribir el costo, el precio de venta se calcula solo (≤$5 ×1,8 · $5–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte.</p>
+
+      <div class="fila" style="margin-top:16px">
+        <div class="campo" style="flex:1;min-width:220px"><label>Buscar</label><input id="searchInput" placeholder="Código, descripción o categoría…"></div>
+        <button class="btn gris" id="btnImportar">Importar lista (CSV)</button>
+        <input type="file" id="fileCSV" accept=".csv,.txt" class="oculto">
+        <button class="btn gris" id="btnExportar">Exportar CSV</button>
+        <button class="btn gris" id="btnRespaldo">Respaldo</button>
+        <button class="btn gris" id="btnRestaurar">Restaurar</button>
+        <input type="file" id="fileRespaldo" accept=".json" class="oculto">
+      </div>
+      <div class="info" id="importInfo"></div>
+      <table>
+        <thead><tr><th>Código</th><th>Descripción</th><th>Categoría</th><th>Costo</th><th>Venta</th><th>Stock</th><th></th></tr></thead>
+        <tbody id="productTable"></tbody>
+      </table>
+    </section>
+
+    <!-- COBRAR -->
+    <section class="tab" id="tab-cobrar">
+      <div id="panelVenta">
+        <div><div class="info">VENTA ACTUAL</div><div id="totalVenta">$0,00</div></div>
+        <div class="campo"><label>Forma de pago</label>
+          <select id="payMethod"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select>
+        </div>
+        <button class="btn" id="btnCobrar">COBRAR</button>
+      </div>
+      <input id="scanInput" placeholder="🔫 Escanea el código de barras o escríbelo y Enter" autocomplete="off">
+      <div class="info" id="scanInfo" style="text-align:center;margin-top:6px"></div>
+
+      <div id="cobrarBuscador" class="fila" style="margin-top:14px">
+        <div class="campo" style="flex:1;min-width:220px"><label>Buscar producto para agregar (administrador)</label><input id="cobrarSearch" placeholder="Escribe y elige…"></div>
+      </div>
+      <div id="cobrarResultados"></div>
+
+      <h3>Servicio / instalación (se cobra aparte)</h3>
+      <div class="fila">
+        <div class="campo"><label>Descripción</label><input id="svc-name" size="30" placeholder="Ej. Instalación de luces LED"></div>
+        <div class="campo"><label>Precio $</label><input id="svc-price" size="10" inputmode="decimal" placeholder="0,00"></div>
+        <button class="btn gris" id="btnAddServicio">Agregar servicio</button>
+      </div>
+
+      <table>
+        <thead><tr><th>Producto / servicio</th><th>Precio</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="cartTable"></tbody>
+      </table>
+    </section>
+
+    <!-- VENTAS -->
+    <section class="tab" id="tab-ventas">
+      <h2>Ventas</h2>
+      <table>
+        <thead><tr><th>N.º</th><th>Fecha</th><th>Detalle</th><th>Pago</th><th>Total</th><th></th></tr></thead>
+        <tbody id="salesTable"></tbody>
+      </table>
+    </section>
+
+    <!-- USUARIOS -->
+    <section class="tab" id="tab-usuarios">
+      <h2>Usuarios</h2>
+      <div id="usuariosLocal" class="tarjeta oculto">Los usuarios (administrador / vendedor) se activan cuando conectes Firebase. En modo local entras como administrador en este navegador.</div>
+      <div id="usuariosNube">
+        <div class="fila">
+          <div class="campo"><label>Correo del trabajador</label><input id="u-email" size="28" type="email"></div>
+          <div class="campo"><label>Contraseña</label><input id="u-pass" size="16" type="password"></div>
+          <div class="campo"><label>Permiso</label><select id="u-rol"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select></div>
+          <button class="btn" id="btnCrearUsuario">Crear usuario</button>
+        </div>
+        <div class="info" id="userInfo"></div>
+        <table>
+          <thead><tr><th>Correo</th><th>Permiso</th><th>Creado</th><th></th></tr></thead>
+          <tbody id="usersTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="voucher"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   VOLTEX — Inventario en línea (recreado de la guía de Electro Alarmas)
+   ============================================================ */
+
+/* ---------- CONFIGURACIÓN: CAMBIAR AQUÍ ----------
+   1) Pega el firebaseConfig de TU proyecto Firebase (es público, no es secreto).
+   2) Pon tu correo de dueño en OWNER_EMAIL (el mismo de las reglas de Firestore).
+   Mientras queden los textos CAMBIAR, la app funciona en MODO LOCAL. */
+var FIREBASE_CONFIG = {
+  apiKey: "CAMBIAR",
+  authDomain: "CAMBIAR.firebaseapp.com",
+  projectId: "CAMBIAR",
+  storageBucket: "CAMBIAR.appspot.com",
+  messagingSenderId: "CAMBIAR",
+  appId: "CAMBIAR"
+};
+var OWNER_EMAIL = "CAMBIAR@correo.com";
+/* ---------- FIN DE LA CONFIGURACIÓN ---------- */
+
+var LOCAL_KEY = "voltex_inventario_v1";
+var NEXTSALE_KEY = "voltex_next_sale";
+
+/* ---------- Regla de precios VOLTEX (confirmada por Mateo) ----------
+   Costo con IVA incluido; instalación aparte; precios agresivos.
+   ≤$5 ×1,8 · >5–20 ×1,5 · >20–50 ×1,35 · >50–100 ×1,25 · >100 ×1,18
+   Redondeo comercial a ,99 o ,50 (hacia abajo, nunca bajo el costo). */
+function factorPorCosto(costo){
+  if(!(costo > 0)) return 0;
+  if(costo <= 5)  return 1.8;
+  if(costo <= 20) return 1.5;
+  if(costo <= 50) return 1.35;
+  if(costo <= 100) return 1.25;
+  return 1.18;
+}
+function redondeoComercial(bruto, costo){
+  if(!(bruto > 0)) return 0;
+  var mejor = 0;
+  for(var n = 0; n <= Math.ceil(bruto) + 1; n++){
+    [n + 0.50, n + 0.99].forEach(function(c){
+      if(c < bruto - 1e-9 && c > mejor) mejor = c;   // mayor ,50/,99 bajo el bruto
+    });
+  }
+  if(mejor < costo){ // nunca vender bajo el costo: sube al siguiente ,50/,99
+    var cand = [];
+    for(var m = 0; m <= Math.ceil(costo) + 1; m++){ cand.push(m + 0.50, m + 0.99); }
+    cand.sort(function(a,b){return a-b;});
+    for(var i = 0; i < cand.length; i++){ if(cand[i] >= costo){ mejor = cand[i]; break; } }
+  }
+  return Math.round(mejor * 100) / 100;
+}
+function precioVentaSegunRegla(costo){
+  var f = factorPorCosto(costo);
+  if(!f) return 0;
+  return redondeoComercial(costo * f, costo);
+}
+
+/* ---------- Utilidades ---------- */
+function parseMoney(s){
+  if(typeof s === "number") return s;
+  if(s == null) return 0;
+  s = String(s).replace(/[$\s]/g, "");
+  if(!s) return 0;
+  if(s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
+  var n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+function fmt(n){
+  n = Math.round((Number(n) || 0) * 100) / 100;
+  var neg = n < 0; n = Math.abs(n);
+  var entero = Math.floor(n), cent = Math.round((n - entero) * 100);
+  if(cent === 100){ entero++; cent = 0; }
+  var e = String(entero).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return (neg ? "-$" : "$") + e + "," + (cent < 10 ? "0" : "") + cent;
+}
+function numCSV(n){ return (Math.round((Number(n)||0)*100)/100).toFixed(2).replace(".", ","); }
+function nuevoId(){ return "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function sinTildes(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }
+
+/* ---------- CSV (formato de la guía) ----------
+   Código;Descripción;Categoría;Precio Costo;Precio Venta;Existencia;Stock Mínimo
+   Separador ; decimales con coma. Precio Venta vacío => regla VOLTEX. */
+function partirLineaCSV(linea){
+  var campos = [], actual = "", enComillas = false;
+  for(var i = 0; i < linea.length; i++){
+    var c = linea[i];
+    if(c === '"'){ if(enComillas && linea[i+1] === '"'){ actual += '"'; i++; } else enComillas = !enComillas; }
+    else if(c === ";" && !enComillas){ campos.push(actual); actual = ""; }
+    else actual += c;
+  }
+  campos.push(actual);
+  return campos.map(function(x){ return x.trim(); });
+}
+function parseCSV(texto){
+  texto = String(texto || "").replace(/^\uFEFF/, "");
+  var lineas = texto.split(/\r?\n/).filter(function(l){ return l.trim() !== ""; });
+  if(!lineas.length) return { productos: [], error: "El archivo está vacío." };
+  var enc = partirLineaCSV(lineas[0]).map(sinTildes);
+  function col(nombres){
+    for(var i = 0; i < enc.length; i++) if(nombres.indexOf(enc[i]) >= 0) return i;
+    return -1;
+  }
+  var cCode = col(["codigo","code"]), cName = col(["descripcion","nombre","producto","name"]),
+      cCat = col(["categoria","cat"]), cCost = col(["precio costo","costo","cost"]),
+      cPrice = col(["precio venta","venta","precio","price"]),
+      cStock = col(["existencia","stock","cantidad"]), cMin = col(["stock minimo","minimo","min"]);
+  var inicio = (cCode >= 0 || cName >= 0) ? 1 : 0;
+  if(inicio === 0){ cCode=0; cName=1; cCat=2; cCost=3; cPrice=4; cStock=5; cMin=6; }
+  var productos = [];
+  for(var i = inicio; i < lineas.length; i++){
+    var f = partirLineaCSV(lineas[i]);
+    var name = cName >= 0 ? (f[cName] || "") : "";
+    var code = cCode >= 0 ? (f[cCode] || "") : "";
+    if(!name && !code) continue;
+    var costo = cCost >= 0 ? parseMoney(f[cCost]) : 0;
+    var precioTxt = cPrice >= 0 ? (f[cPrice] || "") : "";
+    var precio = precioTxt === "" ? precioVentaSegunRegla(costo) : parseMoney(precioTxt);
+    productos.push({
+      id: nuevoId(), code: code, name: name,
+      cat: cCat >= 0 ? (f[cCat] || "") : "",
+      cost: costo, price: precio,
+      stock: cStock >= 0 ? Math.round(parseMoney(f[cStock])) : 0,
+      min: cMin >= 0 ? Math.round(parseMoney(f[cMin])) : 1
+    });
+  }
+  return { productos: productos };
+}
+function productosACSV(productos){
+  var filas = ["Código;Descripción;Categoría;Precio Costo;Precio Venta;Existencia;Stock Mínimo"];
+  productos.forEach(function(p){
+    filas.push([p.code, p.name, p.cat, numCSV(p.cost), numCSV(p.price), p.stock, p.min].join(";"));
+  });
+  return "\uFEFF" + filas.join("\r\n");
+}
+
+/* ============================================================
+   Estado y capa de datos (local o Firebase)
+   ============================================================ */
+var DB = { productos: [], ventas: [], usuarios: [] };
+var modo = "local";           // "local" | "nube"
+var rol = "admin";            // "admin" | "vendedor"
+var correoUsuario = "";
+var fs = null, auth = null;   // Firestore / Auth cuando hay nube
+var carrito = [];             // {pid|null, name, code, price, qty}
+var editandoId = null;
+var precioManual = false;
+var sincronizado = false;
+
+function configEsReal(){
+  return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf("CAMBIAR") < 0
+      && OWNER_EMAIL.indexOf("CAMBIAR") < 0;
+}
+function $(id){ return document.getElementById(id); }
+function esAdmin(){ return rol === "admin"; }
+
+function cargarLocal(){
+  try{
+    var raw = localStorage.getItem(LOCAL_KEY);
+    if(raw){ var d = JSON.parse(raw); DB.productos = d.productos || []; DB.ventas = d.ventas || []; DB.usuarios = d.usuarios || []; }
+  }catch(e){}
+}
+function guardarLocal(){
+  try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(DB)); }catch(e){}
+}
+function siguienteNumVenta(){
+  var n = parseInt(localStorage.getItem(NEXTSALE_KEY) || "1", 10) || 1;
+  localStorage.setItem(NEXTSALE_KEY, String(n + 1));
+  return n;
+}
+
+/* Escrituras: en nube solo se mandan los campos que cambiaron
+   (así el vendedor solo toca "stock", como exigen las reglas). */
+function persistirProducto(p, esNuevo, campos){
+  if(modo === "local"){ guardarLocal(); return Promise.resolve(); }
+  if(esNuevo) return fs.collection("productos").doc(p.id).set(p);
+  var datos = {};
+  (campos || Object.keys(p)).forEach(function(k){ if(k !== "id") datos[k] = p[k]; });
+  return fs.collection("productos").doc(p.id).update(datos);
+}
+function persistirBorradoProducto(id){
+  if(modo === "local"){ guardarLocal(); return Promise.resolve(); }
+  return fs.collection("productos").doc(id).delete();
+}
+function persistirStock(p){
+  if(modo === "local"){ guardarLocal(); return Promise.resolve(); }
+  return fs.collection("productos").doc(p.id).update({ stock: p.stock });
+}
+function persistirVenta(v){
+  if(modo === "local"){ guardarLocal(); return Promise.resolve(); }
+  return fs.collection("ventas").doc(v.id).set(v);
+}
+function persistirAnulacion(v){
+  if(modo === "local"){ guardarLocal(); return Promise.resolve(); }
+  return fs.collection("ventas").doc(v.id).update({ voided: true });
+}
+function productoPorId(id){ return DB.productos.find(function(p){ return p.id === id; }); }
+function productoPorCodigo(code){
+  code = String(code || "").trim();
+  return DB.productos.find(function(p){ return String(p.code || "").trim() === code; });
+}
+
+/* ============================================================
+   Interfaz general
+   ============================================================ */
+function actualizarPill(){
+  var pill = $("statusPill");
+  if(modo === "local"){
+    pill.textContent = "💾 Modo local · Administrador";
+    pill.className = "pill local";
+    $("bannerLocal").style.display = "block";
+  }else{
+    pill.textContent = "☁ En línea · " + (esAdmin() ? "Administrador" : "Vendedor") + (sincronizado ? " · sincronizado" : " · conectando…");
+    pill.className = "pill";
+    $("bannerLocal").style.display = "none";
+  }
+}
+function mostrarTab(nombre){
+  ["inventario","cobrar","ventas","usuarios"].forEach(function(t){
+    $("tab-" + t).classList.toggle("activa", t === nombre);
+    $("tabBtn-" + t).classList.toggle("activa", t === nombre);
+  });
+  if(nombre === "cobrar") setTimeout(function(){ $("scanInput").focus(); }, 50);
+}
+function aplicarRol(){
+  $("tabBtn-inventario").classList.toggle("oculto", !esAdmin());
+  $("tabBtn-ventas").classList.toggle("oculto", !esAdmin());
+  $("tabBtn-usuarios").classList.toggle("oculto", !esAdmin());
+  $("cobrarBuscador").classList.toggle("oculto", !esAdmin());
+  $("cobrarResultados").classList.toggle("oculto", !esAdmin());
+  mostrarTab(esAdmin() ? "inventario" : "cobrar");
+  actualizarPill();
+}
+function entrarApp(){
+  $("loginView").classList.add("oculto");
+  $("appView").classList.remove("oculto");
+  aplicarRol();
+  renderTodo();
+}
+function renderTodo(){
+  actualizarPill();
+  if(esAdmin()){ renderInventario(); renderVentas(); renderUsuarios(); }
+  renderCarrito();
+}
+
+/* ============================================================
+   Inventario
+   ============================================================ */
+function renderInventario(){
+  var q = sinTildes($("searchInput").value);
+  var valor = 0, unidades = 0, bajos = 0;
+  DB.productos.forEach(function(p){
+    valor += (p.cost || 0) * (p.stock || 0);
+    unidades += p.stock || 0;
+    if((p.stock || 0) <= (p.min || 0)) bajos++;
+  });
+  $("stockValue").textContent = fmt(valor);
+  $("stockResumen").textContent = DB.productos.length + " productos · " + unidades + " unidades" + (bajos ? " · ⚠ " + bajos + " en stock bajo" : "");
+  var filas = DB.productos
+    .filter(function(p){ return !q || sinTildes(p.code + " " + p.name + " " + p.cat).indexOf(q) >= 0; })
+    .sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); })
+    .map(function(p){
+      var bajo = (p.stock || 0) <= (p.min || 0);
+      return "<tr" + (bajo ? ' class="bajo"' : "") + ">" +
+        "<td>" + esc(p.code) + "</td><td>" + esc(p.name) + "</td><td>" + esc(p.cat) + "</td>" +
+        "<td>" + fmt(p.cost) + "</td><td><b>" + fmt(p.price) + "</b></td>" +
+        "<td>" + p.stock + (bajo ? ' <span class="alerta">⚠ bajo</span>' : "") + "</td>" +
+        '<td style="white-space:nowrap">' +
+          '<button class="btn mini gris" data-accion="menos" data-id="' + p.id + '">−</button> ' +
+          '<button class="btn mini gris" data-accion="mas" data-id="' + p.id + '">+</button> ' +
+          '<button class="btn mini" data-accion="editar" data-id="' + p.id + '">Editar</button> ' +
+          '<button class="btn mini rojo" data-accion="borrar" data-id="' + p.id + '">Borrar</button>' +
+        "</td></tr>";
+    }).join("");
+  $("productTable").innerHTML = filas || '<tr><td colspan="7" class="info">Sin productos todavía. Agrega el primero arriba o importa un CSV.</td></tr>';
+}
+
+function mostrarFactor(){
+  var costo = parseMoney($("p-cost").value);
+  var info = $("factorInfo");
+  if(!(costo > 0)){ info.textContent = ""; return; }
+  var f = factorPorCosto(costo);
+  info.textContent = precioManual
+    ? "Precio puesto a mano (la regla daría " + fmt(precioVentaSegunRegla(costo)) + " con ×" + String(f).replace(".", ",") + ")."
+    : "Regla VOLTEX: costo " + fmt(costo) + " ×" + String(f).replace(".", ",") + " → venta " + fmt(precioVentaSegunRegla(costo)) + ".";
+}
+function aplicarReglaPrecio(){
+  var costo = parseMoney($("p-cost").value);
+  if(costo > 0) $("p-price").value = numCSV(precioVentaSegunRegla(costo));
+  mostrarFactor();
+}
+function limpiarFormulario(){
+  editandoId = null; precioManual = false;
+  ["p-code","p-name","p-cat","p-cost","p-price"].forEach(function(id){ $(id).value = ""; });
+  $("p-stock").value = "0"; $("p-min").value = "1";
+  $("formTitulo").textContent = "Agregar producto";
+  $("btnCancelarEdicion").classList.add("oculto");
+  $("factorInfo").textContent = "";
+}
+function guardarProducto(){
+  var code = $("p-code").value.trim(), name = $("p-name").value.trim();
+  if(!name){ alert("Escribe la descripción del producto."); return; }
+  var costo = parseMoney($("p-cost").value);
+  var precio = parseMoney($("p-price").value);
+  if(!(precio > 0)) precio = precioVentaSegunRegla(costo);
+  var datos = {
+    code: code, name: name, cat: $("p-cat").value.trim(),
+    cost: costo, price: precio,
+    stock: Math.round(parseMoney($("p-stock").value)),
+    min: Math.round(parseMoney($("p-min").value))
+  };
+  var promesa;
+  if(editandoId){
+    var p = productoPorId(editandoId);
+    var cambiados = Object.keys(datos).filter(function(k){ return p[k] !== datos[k]; });
+    Object.assign(p, datos);
+    promesa = persistirProducto(p, false, cambiados);
+  }else{
+    var nuevo = Object.assign({ id: nuevoId() }, datos);
+    DB.productos.push(nuevo);
+    promesa = persistirProducto(nuevo, true);
+  }
+  promesa.catch(function(e){ alert("No se pudo guardar: " + e.message); });
+  limpiarFormulario();
+  renderInventario();
+}
+function editarProducto(id){
+  var p = productoPorId(id); if(!p) return;
+  editandoId = id; precioManual = false;
+  $("p-code").value = p.code || ""; $("p-name").value = p.name || ""; $("p-cat").value = p.cat || "";
+  $("p-cost").value = numCSV(p.cost); $("p-price").value = numCSV(p.price);
+  $("p-stock").value = p.stock; $("p-min").value = p.min;
+  $("formTitulo").textContent = "Editar producto";
+  $("btnCancelarEdicion").classList.remove("oculto");
+  mostrarFactor();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* ---------- Importar / exportar / respaldo ---------- */
+function descargar(nombre, contenido, tipo){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo || "text/plain;charset=utf-8" }));
+  a.download = nombre;
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+}
+function importarCSV(texto){
+  var r = parseCSV(texto);
+  if(r.error){ $("importInfo").textContent = r.error; return; }
+  var existentes = {};
+  DB.productos.forEach(function(p){ if(p.code) existentes[String(p.code).trim()] = true; });
+  var importados = 0, saltados = 0, promesas = [];
+  r.productos.forEach(function(p){
+    var code = String(p.code || "").trim();
+    if(code && existentes[code]){ saltados++; return; }
+    if(code) existentes[code] = true;
+    DB.productos.push(p);
+    promesas.push(persistirProducto(p, true));
+    importados++;
+  });
+  Promise.all(promesas).catch(function(e){ alert("Error al importar: " + e.message); });
+  $("importInfo").textContent = "Importación lista: " + importados + " productos importados, " + saltados + " saltados por código duplicado.";
+  renderInventario();
+}
+function restaurarRespaldo(texto){
+  var d;
+  try{ d = JSON.parse(texto); }catch(e){ alert("Ese archivo no es un respaldo válido."); return; }
+  if(!confirm("Restaurar reemplaza productos y ventas actuales por los del respaldo. ¿Continuar?")) return;
+  DB.productos = d.productos || [];
+  DB.ventas = d.ventas || [];
+  if(modo === "local"){ guardarLocal(); }
+  else{
+    DB.productos.forEach(function(p){ fs.collection("productos").doc(p.id).set(p); });
+    DB.ventas.forEach(function(v){ fs.collection("ventas").doc(v.id).set(v); });
+  }
+  renderTodo();
+  alert("Respaldo restaurado.");
+}
+
+/* ============================================================
+   Cobrar
+   ============================================================ */
+function totalCarrito(){
+  return carrito.reduce(function(s, it){ return s + it.price * it.qty; }, 0);
+}
+function renderCarrito(){
+  $("totalVenta").textContent = fmt(totalCarrito());
+  $("cartTable").innerHTML = carrito.length ? carrito.map(function(it, i){
+    return "<tr><td>" + esc(it.name) + (it.code ? ' <span class="info">(' + esc(it.code) + ")</span>" : "") + "</td>" +
+      "<td>" + fmt(it.price) + "</td>" +
+      '<td><button class="btn mini gris" data-cart="menos" data-i="' + i + '">−</button> ' + it.qty +
+      ' <button class="btn mini gris" data-cart="mas" data-i="' + i + '">+</button></td>' +
+      "<td><b>" + fmt(it.price * it.qty) + "</b></td>" +
+      '<td><button class="btn mini rojo" data-cart="quitar" data-i="' + i + '">Quitar</button></td></tr>';
+  }).join("") : '<tr><td colspan="5" class="info">Carrito vacío. Escanea un producto para empezar.</td></tr>';
+}
+function agregarAlCarrito(item){
+  var existente = carrito.find(function(it){ return it.pid && item.pid && it.pid === item.pid; });
+  if(existente) existente.qty++;
+  else carrito.push(Object.assign({ qty: 1 }, item));
+  renderCarrito();
+}
+function escanearCodigo(code){
+  code = String(code || "").trim();
+  if(!code) return;
+  var p = productoPorCodigo(code);
+  if(!p){
+    $("scanInfo").textContent = "⚠ Código " + code + " no encontrado en el inventario.";
+    return;
+  }
+  $("scanInfo").textContent = "✔ " + p.name + " — " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
+  agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
+}
+function cobrar(){
+  if(!carrito.length){ alert("El carrito está vacío."); return; }
+  var venta = {
+    id: nuevoId(),
+    num: siguienteNumVenta(),
+    date: new Date().toISOString(),
+    items: carrito.map(function(it){ return { pid: it.pid || null, name: it.name, code: it.code || "", price: it.price, qty: it.qty }; }),
+    total: Math.round(totalCarrito() * 100) / 100,
+    pay: $("payMethod").value,
+    voided: false
+  };
+  venta.items.forEach(function(it){
+    if(!it.pid) return;
+    var p = productoPorId(it.pid);
+    if(p){ p.stock -= it.qty; persistirStock(p).catch(function(e){ console.error(e); }); }
+  });
+  DB.ventas.push(venta);
+  persistirVenta(venta).catch(function(e){ alert("La venta se registró en pantalla pero no se pudo guardar: " + e.message); });
+  carrito = [];
+  renderTodo();
+  imprimirVoucher(venta);
+  $("scanInput").focus();
+}
+
+/* Captura global de pistola (guía 9.3): ráfaga rápida de teclas.
+   Con Enter acepta mediana ≤110 ms; sin Enter, temporizador 450 ms y ≤60 ms.
+   Dentro de un campo de texto solo cuenta si el código existe. */
+var rafaga = [], rafagaTimer = null;
+function medianaGap(){
+  if(rafaga.length < 2) return 9999;
+  var gaps = [];
+  for(var i = 1; i < rafaga.length; i++) gaps.push(rafaga[i].t - rafaga[i-1].t);
+  gaps.sort(function(a,b){ return a - b; });
+  return gaps[Math.floor(gaps.length / 2)];
+}
+function procesarRafaga(conEnter, destino){
+  var code = rafaga.map(function(x){ return x.k; }).join("");
+  var gap = medianaGap();
+  rafaga = [];
+  if(code.length < 3) return false;
+  if(conEnter ? gap > 110 : gap > 60) return false;
+  var enCampo = destino && /INPUT|TEXTAREA|SELECT/.test(destino.tagName) && destino.id !== "scanInput";
+  if(enCampo && !productoPorCodigo(code)) return false;
+  escanearCodigo(code);
+  return true;
+}
+if(typeof document !== "undefined") document.addEventListener("keydown", function(e){
+  if(!$("tab-cobrar").classList.contains("activa")) return;
+  if(e.key === "Enter"){
+    if(e.target.id === "scanInput"){
+      e.preventDefault();
+      var v = e.target.value; e.target.value = ""; rafaga = [];
+      escanearCodigo(v);
+    }else if(procesarRafaga(true, e.target)){
+      e.preventDefault();
+    }
+    return;
+  }
+  if(e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+  var ahora = Date.now();
+  if(rafaga.length && ahora - rafaga[rafaga.length - 1].t > 300) rafaga = [];
+  rafaga.push({ k: e.key, t: ahora });
+  clearTimeout(rafagaTimer);
+  var destino = e.target;
+  rafagaTimer = setTimeout(function(){
+    if(destino.id === "scanInput"){ rafaga = []; return; } // ahí manda el Enter
+    procesarRafaga(false, destino);
+  }, 450);
+});
+
+/* ============================================================
+   Ventas y voucher 80mm
+   ============================================================ */
+function ticketHTML(v){
+  var fecha = new Date(v.date);
+  var filas = v.items.map(function(it){
+    return "<tr><td>" + it.qty + " x " + esc(it.name) + "</td><td style='text-align:right'>" + fmt(it.price * it.qty) + "</td></tr>";
+  }).join("");
+  return "<h1>VOLTEX</h1>" +
+    "<div class='centro'>TECNOLOGÍA AUTOMOTRIZ<br>Tu vehículo en las mejores manos<br>WhatsApp 096 295 7080</div>" +
+    "<div class='linea'></div>" +
+    "<div>Comprobante N.º " + v.num + "<br>" + fecha.toLocaleDateString("es-EC") + " " + fecha.toLocaleTimeString("es-EC") + "</div>" +
+    "<div class='linea'></div><table>" + filas + "</table><div class='linea'></div>" +
+    "<div class='total'>TOTAL: " + fmt(v.total) + "</div>" +
+    "<div>Pago: " + esc(v.pay) + "</div>" +
+    "<div class='linea'></div><div class='centro'>¡Gracias por su compra!</div>";
+}
+function imprimirVoucher(v){
+  $("voucher").innerHTML = ticketHTML(v);
+  window.print();
+}
+function renderVentas(){
+  var ventas = DB.ventas.slice().sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
+  $("salesTable").innerHTML = ventas.length ? ventas.map(function(v){
+    var detalle = v.items.map(function(it){ return it.qty + " x " + esc(it.name); }).join("<br>");
+    return "<tr" + (v.voided ? ' style="opacity:.45;text-decoration:line-through"' : "") + ">" +
+      "<td>" + v.num + "</td><td>" + new Date(v.date).toLocaleString("es-EC") + "</td>" +
+      "<td>" + detalle + "</td><td>" + esc(v.pay) + "</td><td><b>" + fmt(v.total) + "</b></td>" +
+      '<td style="white-space:nowrap"><button class="btn mini gris" data-venta="imprimir" data-id="' + v.id + '">Imprimir</button> ' +
+      (v.voided ? '<span class="alerta">ANULADA</span>' : '<button class="btn mini rojo" data-venta="anular" data-id="' + v.id + '">Anular</button>') +
+      "</td></tr>";
+  }).join("") : '<tr><td colspan="6" class="info">Todavía no hay ventas.</td></tr>';
+}
+function anularVenta(id){
+  var v = DB.ventas.find(function(x){ return x.id === id; });
+  if(!v || v.voided) return;
+  if(!confirm("¿Anular la venta N.º " + v.num + "? El stock vuelve al inventario.")) return;
+  v.voided = true;
+  v.items.forEach(function(it){
+    if(!it.pid) return;
+    var p = productoPorId(it.pid);
+    if(p){ p.stock += it.qty; persistirStock(p); }
+  });
+  persistirAnulacion(v);
+  renderTodo();
+}
+
+/* ============================================================
+   Usuarios (solo con Firebase)
+   ============================================================ */
+function renderUsuarios(){
+  $("usuariosLocal").classList.toggle("oculto", modo !== "local");
+  $("usuariosNube").classList.toggle("oculto", modo === "local");
+  if(modo === "local") return;
+  $("usersTable").innerHTML = DB.usuarios.length ? DB.usuarios.map(function(u){
+    return "<tr><td>" + esc(u.email) + "</td><td>" + (u.rol === "admin" ? "Administrador" : "Vendedor") + "</td>" +
+      "<td>" + (u.creado ? new Date(u.creado).toLocaleDateString("es-EC") : "") + "</td>" +
+      '<td><button class="btn mini rojo" data-usuario="quitar" data-id="' + u.id + '">Quitar acceso</button></td></tr>';
+  }).join("") : '<tr><td colspan="4" class="info">Sin trabajadores todavía. El dueño entra con su correo y es administrador.</td></tr>';
+}
+function crearUsuario(){
+  var email = $("u-email").value.trim(), pass = $("u-pass").value, rolNuevo = $("u-rol").value;
+  if(!email || pass.length < 6){ $("userInfo").textContent = "Escribe el correo y una contraseña de al menos 6 caracteres."; return; }
+  $("userInfo").textContent = "Creando usuario…";
+  // App secundaria para no cerrar la sesión del dueño al crear la cuenta.
+  var secundaria;
+  try{ secundaria = firebase.app("secundaria"); }
+  catch(e){ secundaria = firebase.initializeApp(FIREBASE_CONFIG, "secundaria"); }
+  secundaria.auth().createUserWithEmailAndPassword(email, pass)
+    .then(function(cred){
+      var uid = cred.user.uid;
+      return secundaria.auth().signOut().then(function(){
+        return fs.collection("usuarios").doc(uid).set({ email: email, rol: rolNuevo, creado: new Date().toISOString() });
+      });
+    })
+    .then(function(){
+      $("userInfo").textContent = "✔ Usuario " + email + " creado como " + (rolNuevo === "admin" ? "administrador" : "vendedor") + ".";
+      $("u-email").value = ""; $("u-pass").value = "";
+    })
+    .catch(function(e){ $("userInfo").textContent = "No se pudo crear: " + e.message; });
+}
+
+/* ============================================================
+   Firebase (cuando la configuración ya es real)
+   ============================================================ */
+function iniciarNube(){
+  modo = "nube";
+  firebase.initializeApp(FIREBASE_CONFIG);
+  auth = firebase.auth();
+  fs = firebase.firestore();
+  fs.enablePersistence().catch(function(){}); // vende sin internet y sincroniza después
+  $("loginForm").classList.remove("oculto");
+  $("localForm").classList.add("oculto");
+  auth.onAuthStateChanged(function(user){
+    if(!user){
+      $("appView").classList.add("oculto");
+      $("loginView").classList.remove("oculto");
+      return;
+    }
+    correoUsuario = user.email || "";
+    var entrar = function(rolDetectado){
+      rol = rolDetectado;
+      cargarLocal(); // caché/migración: se reemplaza con lo de la nube al sincronizar
+      var localProductos = DB.productos.slice(), localVentas = DB.ventas.slice();
+      DB = { productos: [], ventas: [], usuarios: [] };
+      entrarApp();
+      escucharColeccion("productos", function(docs){
+        DB.productos = docs;
+        if(!docs.length && localProductos.length){
+          $("bannerMigracion").style.display = "block";
+          $("btnSubirNube").onclick = function(){
+            localProductos.forEach(function(p){ fs.collection("productos").doc(p.id).set(p); });
+            localVentas.forEach(function(v){ fs.collection("ventas").doc(v.id).set(v); });
+            $("bannerMigracion").style.display = "none";
+          };
+        }
+        renderTodo();
+      });
+      escucharColeccion("ventas", function(docs){ DB.ventas = docs; renderTodo(); });
+      if(esAdmin()) escucharColeccion("usuarios", function(docs){ DB.usuarios = docs; renderUsuarios(); });
+    };
+    if(correoUsuario.toLowerCase() === OWNER_EMAIL.toLowerCase()){ entrar("admin"); return; }
+    fs.collection("usuarios").doc(user.uid).get()
+      .then(function(doc){
+        if(doc.exists) entrar(doc.data().rol === "admin" ? "admin" : "vendedor");
+        else{ $("loginError").textContent = "Tu usuario no tiene acceso a VOLTEX. Pide al dueño que te lo cree."; auth.signOut(); }
+      })
+      .catch(function(e){ $("loginError").textContent = "Error al verificar acceso: " + e.message; });
+  });
+}
+function escucharColeccion(nombre, alRecibir){
+  fs.collection(nombre).onSnapshot(function(snap){
+    sincronizado = true;
+    var docs = [];
+    snap.forEach(function(d){ var o = d.data(); o.id = d.id; docs.push(o); });
+    alRecibir(docs);
+    actualizarPill();
+  }, function(e){ console.error(nombre, e); });
+}
+
+/* ============================================================
+   Eventos
+   ============================================================ */
+function conectarEventos(){
+  $("tabs").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-tab]");
+    if(btn) mostrarTab(btn.dataset.tab);
+  });
+  $("btnEntrarLocal").addEventListener("click", function(){
+    modo = "local"; rol = "admin"; cargarLocal(); entrarApp();
+  });
+  $("btnLogin").addEventListener("click", function(){
+    $("loginError").textContent = "";
+    auth.signInWithEmailAndPassword($("login-email").value.trim(), $("login-pass").value)
+      .catch(function(e){ $("loginError").textContent = "No se pudo ingresar: " + e.message; });
+  });
+  $("login-pass").addEventListener("keydown", function(e){ if(e.key === "Enter") $("btnLogin").click(); });
+  $("btnSalir").addEventListener("click", function(){
+    if(modo === "nube" && auth) auth.signOut();
+    else location.reload();
+  });
+
+  /* Precio automático según la regla VOLTEX */
+  $("p-cost").addEventListener("input", function(){ if(!precioManual) aplicarReglaPrecio(); else mostrarFactor(); });
+  $("p-cost").addEventListener("change", function(){ precioManual = false; aplicarReglaPrecio(); });
+  $("p-price").addEventListener("input", function(){ precioManual = true; mostrarFactor(); });
+  $("btnRecalcular").addEventListener("click", function(){ precioManual = false; aplicarReglaPrecio(); });
+
+  $("btnGuardarProducto").addEventListener("click", guardarProducto);
+  $("btnCancelarEdicion").addEventListener("click", limpiarFormulario);
+  $("searchInput").addEventListener("input", renderInventario);
+  $("productTable").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-accion]"); if(!btn) return;
+    var p = productoPorId(btn.dataset.id); if(!p) return;
+    if(btn.dataset.accion === "mas"){ p.stock++; persistirStock(p); renderInventario(); }
+    if(btn.dataset.accion === "menos"){ p.stock--; persistirStock(p); renderInventario(); }
+    if(btn.dataset.accion === "editar") editarProducto(p.id);
+    if(btn.dataset.accion === "borrar"){
+      if(!confirm("¿Borrar «" + p.name + "» del inventario?")) return;
+      DB.productos = DB.productos.filter(function(x){ return x.id !== p.id; });
+      persistirBorradoProducto(p.id);
+      renderInventario();
+    }
+  });
+
+  $("btnImportar").addEventListener("click", function(){ $("fileCSV").click(); });
+  $("fileCSV").addEventListener("change", function(){
+    var f = this.files[0]; if(!f) return;
+    f.text().then(importarCSV);
+    this.value = "";
+  });
+  $("btnExportar").addEventListener("click", function(){
+    descargar("productos-voltex.csv", productosACSV(DB.productos), "text/csv;charset=utf-8");
+  });
+  $("btnRespaldo").addEventListener("click", function(){
+    descargar("respaldo-voltex.json", JSON.stringify({ productos: DB.productos, ventas: DB.ventas }, null, 2), "application/json");
+  });
+  $("btnRestaurar").addEventListener("click", function(){ $("fileRespaldo").click(); });
+  $("fileRespaldo").addEventListener("change", function(){
+    var f = this.files[0]; if(!f) return;
+    f.text().then(restaurarRespaldo);
+    this.value = "";
+  });
+
+  /* Cobrar */
+  $("btnCobrar").addEventListener("click", cobrar);
+  $("btnAddServicio").addEventListener("click", function(){
+    var nombre = $("svc-name").value.trim() || "Servicio / instalación";
+    var precio = parseMoney($("svc-price").value);
+    if(!(precio > 0)){ alert("Escribe el precio del servicio."); return; }
+    agregarAlCarrito({ pid: null, name: nombre, code: "", price: precio });
+    $("svc-name").value = ""; $("svc-price").value = "";
+    $("scanInput").focus();
+  });
+  $("cartTable").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-cart]"); if(!btn) return;
+    var i = Number(btn.dataset.i);
+    if(btn.dataset.cart === "mas") carrito[i].qty++;
+    if(btn.dataset.cart === "menos"){ carrito[i].qty--; if(carrito[i].qty <= 0) carrito.splice(i, 1); }
+    if(btn.dataset.cart === "quitar") carrito.splice(i, 1);
+    renderCarrito();
+    $("scanInput").focus();
+  });
+  $("cobrarSearch").addEventListener("input", function(){
+    var q = sinTildes(this.value);
+    if(q.length < 2){ $("cobrarResultados").innerHTML = ""; return; }
+    var res = DB.productos.filter(function(p){ return sinTildes(p.code + " " + p.name).indexOf(q) >= 0; }).slice(0, 8);
+    $("cobrarResultados").innerHTML = res.map(function(p){
+      return '<button class="btn mini gris" data-agregar="' + p.id + '" style="margin:3px">' + esc(p.name) + " · " + fmt(p.price) + " (stock " + p.stock + ")</button>";
+    }).join("") || '<span class="info">Sin resultados.</span>';
+  });
+  $("cobrarResultados").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-agregar]"); if(!btn) return;
+    var p = productoPorId(btn.dataset.agregar);
+    if(p) agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
+    $("cobrarSearch").value = ""; $("cobrarResultados").innerHTML = "";
+    $("scanInput").focus();
+  });
+  /* Foco clavado en el campo de escaneo (guía 9.3) */
+  $("tab-cobrar").addEventListener("click", function(e){
+    if(!/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(e.target.tagName)) $("scanInput").focus();
+  });
+
+  $("salesTable").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-venta]"); if(!btn) return;
+    var v = DB.ventas.find(function(x){ return x.id === btn.dataset.id; });
+    if(!v) return;
+    if(btn.dataset.venta === "imprimir") imprimirVoucher(v);
+    if(btn.dataset.venta === "anular") anularVenta(v.id);
+  });
+
+  $("btnCrearUsuario").addEventListener("click", crearUsuario);
+  $("usersTable").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-usuario]"); if(!btn) return;
+    if(!confirm("¿Quitar el acceso a este usuario? Deja de ver los datos al instante.")) return;
+    fs.collection("usuarios").doc(btn.dataset.id).delete();
+  });
+}
+
+function init(){
+  conectarEventos();
+  if(configEsReal() && typeof firebase !== "undefined"){
+    iniciarNube();
+  }else{
+    modo = "local";
+    $("loginForm").classList.add("oculto");
+    $("localForm").classList.remove("oculto");
+    $("bannerLocal").style.display = "block";
+  }
+}
+if(typeof document !== "undefined") init();
+if(typeof module !== "undefined" && module.exports){
+  module.exports = { factorPorCosto: factorPorCosto, precioVentaSegunRegla: precioVentaSegunRegla,
+                     parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt };
+}
+</script>
+</body>
+</html>

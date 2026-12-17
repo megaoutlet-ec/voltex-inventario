@@ -1,0 +1,51 @@
+// Reglas de seguridad de Firestore para VOLTEX
+// (las mismas de la guía de Electro Alarmas, sección 5)
+//
+// ⚠ ANTES DE PUBLICAR: reemplaza CAMBIAR@correo.com por el correo
+// del dueño de VOLTEX. Debe ser EXACTAMENTE el mismo correo que pongas
+// en OWNER_EMAIL dentro de inventario-nube.html.
+//
+// Dónde pegarlas: Firebase Console → Firestore Database → pestaña Reglas
+// → borrar todo → pegar esto → Publicar.
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner() {
+      return signedIn() && request.auth.token.email == "CAMBIAR@correo.com";
+    }
+    function rolePath() {
+      return /databases/$(database)/documents/usuarios/$(request.auth.uid);
+    }
+    function isAdmin() {
+      return isOwner() || (signedIn() && exists(rolePath())
+        && get(rolePath()).data.rol == "admin");
+    }
+    function isStaff() {
+      return isAdmin() || (signedIn() && exists(rolePath())
+        && get(rolePath()).data.rol == "vendedor");
+    }
+
+    match /usuarios/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create, update, delete: if isOwner();
+    }
+
+    match /productos/{id} {
+      allow read: if isStaff();
+      allow create, delete: if isAdmin();
+      // El vendedor solo puede cambiar el stock (al cobrar).
+      // Ni precios, ni nombres, ni costos.
+      allow update: if isAdmin()
+        || (isStaff() && request.resource.data.diff(resource.data)
+              .affectedKeys().hasOnly(["stock"]));
+    }
+
+    match /ventas/{id} {
+      allow read, create: if isStaff();
+      allow update, delete: if isAdmin();
+    }
+  }
+}
