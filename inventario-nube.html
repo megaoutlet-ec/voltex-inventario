@@ -52,7 +52,6 @@
   #panelVenta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#0a2a52,#071426);border:1px solid var(--azul);border-radius:14px;padding:16px 20px;margin-bottom:16px}
   #totalVenta{font-size:42px;font-weight:900;color:#fff}
   #btnCobrar{font-size:24px;padding:16px 44px;background:linear-gradient(180deg,#1db954,#0f7a34);border-color:var(--verde)}
-  #scanInput{width:100%;font-size:22px;padding:16px;border:2px solid var(--azul);text-align:center}
   .info{color:var(--gris);font-size:14px}
   #factorInfo{color:var(--amarillo);font-weight:bold;font-size:14px;min-height:18px}
   #loginView{max-width:430px;margin:60px auto;background:rgba(11,16,28,.95);border:1px solid var(--azul);border-radius:16px;padding:30px;text-align:center;box-shadow:0 0 40px rgba(0,144,255,.25)}
@@ -65,9 +64,10 @@
   #resumenVenta .desc{color:var(--verde);font-weight:bold}
   #voucher{display:none}
   /* Cobrar: buscador pensado para el teléfono */
-  .buscarFila{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  #cobrarSearch{flex:1 1 180px;min-width:0;min-height:50px;font-size:18px}
-  #btnBuscarCobrar,#btnCamara{min-height:50px;flex:0 1 auto}
+  .buscarFila{display:flex;gap:8px;flex-wrap:nowrap;margin-top:10px;align-items:stretch}
+  #scanInput{flex:1 1 auto;min-width:0;min-height:50px;font-size:18px;padding:12px;border:2px solid var(--azul)}
+  #btnBuscarCobrar,#btnCamara{min-height:50px;min-width:48px;flex:0 0 auto;padding:10px 14px}
+  #btnCamara{font-size:22px}
   .modos{display:flex;gap:6px;flex-wrap:wrap}
   .modos button{flex:1 1 100px;min-height:46px;background:#1a2740;color:var(--plata);border:1px solid var(--borde);border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;padding:8px 6px}
   .modos button.activa{background:linear-gradient(180deg,#0d6fd1,#0858a8);color:#fff;border-color:var(--azul2)}
@@ -87,8 +87,8 @@
   @media (max-width:560px){
     main{padding:10px} section.tab{padding:12px} nav{padding:10px 10px 0}
     nav button{padding:11px 13px;font-size:15px}
-    #scanInput{font-size:18px;padding:14px 10px}
-    #btnBuscarCobrar,#btnCamara{flex:1 1 140px}
+    #scanInput{font-size:16px;padding:12px 8px}
+    #btnBuscarCobrar{padding:10px 10px} #btnCamara{padding:10px 12px}
     #panelVenta{padding:14px} #totalVenta{font-size:34px}
     #btnCobrar{width:100%;padding:15px}
     table{font-size:14px} th,td{padding:7px 6px}
@@ -192,11 +192,8 @@
         </div>
         <button class="btn" id="btnCobrar">COBRAR</button>
       </div>
-      <input id="scanInput" placeholder="🔫 Escanea el código de barras o escríbelo y Enter" autocomplete="off">
-      <div class="info" id="scanInfo" style="text-align:center;margin-top:6px"></div>
-
       <div id="cobrarBuscador" style="margin-top:16px">
-        <h3>Buscar producto para agregar</h3>
+        <h3>Buscar o escanear producto para agregar</h3>
         <div class="modos" id="cobrarModos">
           <button type="button" data-modo="descripcion" class="activa">Por descripción</button>
           <button type="button" data-modo="codigo">Por código</button>
@@ -204,11 +201,11 @@
         </div>
         <div id="cobrarCategorias" class="chips oculto"></div>
         <div class="buscarFila">
-          <input id="cobrarSearch" placeholder="Escribe la descripción…" autocomplete="off" enterkeyhint="search">
+          <input id="scanInput" placeholder="🔫 Escanea o escribe la descripción…" autocomplete="off" enterkeyhint="search">
           <button class="btn" id="btnBuscarCobrar" type="button">🔍 Buscar</button>
-          <button class="btn verde" id="btnCamara" type="button">📷 Escanear con cámara</button>
+          <button class="btn verde" id="btnCamara" type="button" aria-label="Escanear con cámara" title="Escanear con cámara">📷</button>
         </div>
-        <div class="info" id="cobrarSearchInfo" style="margin-top:6px"></div>
+        <div class="info" id="scanInfo" style="text-align:center;margin-top:6px"></div>
       </div>
       <div id="cobrarResultados"></div>
 
@@ -784,9 +781,9 @@ function renderCategoriasCobrar(){
   }).join("");
 }
 function ejecutarBusquedaCobrar(){
-  var texto = $("cobrarSearch").value;
+  var texto = $("scanInput").value;
   var res = buscarProductosCobrar(DB.productos, cobrarModo, texto, cobrarCategoria);
-  var info = $("cobrarSearchInfo");
+  var info = $("scanInfo");
   if(cobrarModo === "categoria" && !cobrarCategoria && !sinTildes(texto)){
     info.textContent = "Toca una categoría para ver sus productos, o escribe parte del nombre de la categoría y toca Buscar.";
     $("cobrarResultados").innerHTML = "";
@@ -818,12 +815,12 @@ function ponerModoCobrar(modoNuevo){
   var botones = $("cobrarModos").querySelectorAll("button[data-modo]");
   botones.forEach(function(b){ b.classList.toggle("activa", b.dataset.modo === modoNuevo); });
   $("cobrarCategorias").classList.toggle("oculto", modoNuevo !== "categoria");
-  $("cobrarSearch").placeholder =
-    modoNuevo === "codigo" ? "Escribe el código…" :
-    modoNuevo === "categoria" ? "O escribe la categoría…" : "Escribe la descripción…";
+  $("scanInput").placeholder =
+    modoNuevo === "codigo" ? "🔫 Escanea o escribe el código…" :
+    modoNuevo === "categoria" ? "O escribe la categoría…" : "🔫 Escanea o escribe la descripción…";
   if(modoNuevo === "categoria"){ renderCategoriasCobrar(); ejecutarBusquedaCobrar(); }
-  else if(sinTildes($("cobrarSearch").value)) ejecutarBusquedaCobrar();
-  else { $("cobrarResultados").innerHTML = ""; $("cobrarSearchInfo").textContent = ""; }
+  else if(sinTildes($("scanInput").value)) ejecutarBusquedaCobrar();
+  else { $("cobrarResultados").innerHTML = ""; $("scanInfo").textContent = ""; }
 }
 
 /* ----- Escaneo con la cámara del teléfono -----
@@ -851,9 +848,9 @@ function codigoLeidoCamara(code){
       ", con descuento " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
   }else{
     ponerModoCobrar("codigo");
-    $("cobrarSearch").value = code;
+    $("scanInput").value = code;
     ejecutarBusquedaCobrar();
-    $("scanInfo").textContent = "⚠ Código no encontrado: " + code + ". Quedó escrito en la búsqueda por código para que lo revises.";
+    $("scanInfo").textContent = "⚠ Código no encontrado: " + code + ". Quedó escrito en la casilla, en búsqueda por código, para que lo revises.";
   }
 }
 function errorCamara(e){
@@ -1003,8 +1000,14 @@ if(typeof document !== "undefined") document.addEventListener("keydown", functio
   if(e.key === "Enter"){
     if(e.target.id === "scanInput"){
       e.preventDefault();
-      var v = e.target.value; e.target.value = ""; rafaga = [];
-      escanearCodigo(v);
+      var v = e.target.value.trim(); rafaga = [];
+      if(v && productoPorCodigo(v)){
+        e.target.value = "";
+        $("cobrarResultados").innerHTML = "";
+        escanearCodigo(v);
+      }else{
+        ejecutarBusquedaCobrar();
+      }
     }else if(procesarRafaga(true, e.target)){
       e.preventDefault();
     }
@@ -1017,7 +1020,16 @@ if(typeof document !== "undefined") document.addEventListener("keydown", functio
   clearTimeout(rafagaTimer);
   var destino = e.target;
   rafagaTimer = setTimeout(function(){
-    if(destino.id === "scanInput"){ rafaga = []; return; } // ahí manda el Enter
+    if(destino.id === "scanInput"){
+      var code = rafaga.map(function(x){ return x.k; }).join("");
+      var gap = medianaGap(); rafaga = [];
+      if(code.length >= 3 && gap <= 60 && destino.value.trim() === code && productoPorCodigo(code)){
+        destino.value = "";
+        $("cobrarResultados").innerHTML = "";
+        escanearCodigo(code);
+      }
+      return;
+    }
     procesarRafaga(false, destino);
   }, 450);
 });
@@ -1269,17 +1281,16 @@ function conectarEventos(){
     ejecutarBusquedaCobrar();
   });
   var buscarTimer = null;
-  $("cobrarSearch").addEventListener("input", function(){
+  $("scanInput").addEventListener("input", function(){
     clearTimeout(buscarTimer);
-    var valor = this.value;
     buscarTimer = setTimeout(function(){
+      var valor = $("scanInput").value;
       if(sinTildes(valor).length >= 2 || cobrarModo === "categoria") ejecutarBusquedaCobrar();
-      else if(!sinTildes(valor)){ $("cobrarResultados").innerHTML = ""; $("cobrarSearchInfo").textContent = ""; }
+      else if(!sinTildes(valor)){ $("cobrarResultados").innerHTML = ""; }
     }, 300);
   });
-  $("cobrarSearch").addEventListener("keydown", function(e){
-    if(e.key === "Enter"){ e.preventDefault(); ejecutarBusquedaCobrar(); }
-  });
+  /* Enter en la casilla única lo maneja la captura global de pistola:
+     código exacto agrega a la venta; si no, busca en el modo elegido. */
   $("btnCamara").addEventListener("click", abrirCamara);
   $("btnCerrarCamara").addEventListener("click", cerrarCamara);
   $("cobrarResultados").addEventListener("click", function(e){
