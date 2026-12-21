@@ -64,6 +64,35 @@
   #resumenVenta{font-size:15px;color:var(--plata);text-align:right}
   #resumenVenta .desc{color:var(--verde);font-weight:bold}
   #voucher{display:none}
+  /* Cobrar: buscador pensado para el teléfono */
+  .buscarFila{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #cobrarSearch{flex:1 1 180px;min-width:0;min-height:50px;font-size:18px}
+  #btnBuscarCobrar,#btnCamara{min-height:50px;flex:0 1 auto}
+  .modos{display:flex;gap:6px;flex-wrap:wrap}
+  .modos button{flex:1 1 100px;min-height:46px;background:#1a2740;color:var(--plata);border:1px solid var(--borde);border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;padding:8px 6px}
+  .modos button.activa{background:linear-gradient(180deg,#0d6fd1,#0858a8);color:#fff;border-color:var(--azul2)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .chips button{min-height:42px;background:#0a2a52;color:#bfe6ff;border:1px solid var(--azul);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:bold;cursor:pointer}
+  .chips button.activa{background:var(--azul);color:#fff}
+  .resultado{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--borde);border-left:5px solid var(--azul);border-radius:12px;padding:12px;margin:8px 0}
+  .resultado .datos{flex:1 1 190px;min-width:0}
+  .resultado .nombre{color:#fff;font-weight:bold;font-size:17px;overflow-wrap:anywhere}
+  .resultado .precios{font-size:16px;margin-top:3px}
+  .resultado button{min-height:46px;min-width:104px}
+  .tablaScroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #camaraOverlay{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:60;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px;text-align:center}
+  #camaraOverlay.abierto{display:flex}
+  #camaraVideo{width:100%;max-width:540px;max-height:62vh;background:#000;border:2px solid var(--azul);border-radius:14px;object-fit:cover}
+  #btnCerrarCamara{min-height:50px;min-width:160px;font-size:17px}
+  @media (max-width:560px){
+    main{padding:10px} section.tab{padding:12px} nav{padding:10px 10px 0}
+    nav button{padding:11px 13px;font-size:15px}
+    #scanInput{font-size:18px;padding:14px 10px}
+    #btnBuscarCobrar,#btnCamara{flex:1 1 140px}
+    #panelVenta{padding:14px} #totalVenta{font-size:34px}
+    #btnCobrar{width:100%;padding:15px}
+    table{font-size:14px} th,td{padding:7px 6px}
+  }
   @media print{
     body>*{display:none!important}
     #voucher{display:block!important;width:80mm;margin:0;padding:4mm 3mm;background:#fff;color:#000;font-family:'Courier New',monospace;font-size:13px}
@@ -166,8 +195,20 @@
       <input id="scanInput" placeholder="🔫 Escanea el código de barras o escríbelo y Enter" autocomplete="off">
       <div class="info" id="scanInfo" style="text-align:center;margin-top:6px"></div>
 
-      <div id="cobrarBuscador" class="fila" style="margin-top:14px">
-        <div class="campo" style="flex:1;min-width:220px"><label>Buscar producto para agregar (administrador)</label><input id="cobrarSearch" placeholder="Escribe y elige…"></div>
+      <div id="cobrarBuscador" style="margin-top:16px">
+        <h3>Buscar producto para agregar</h3>
+        <div class="modos" id="cobrarModos">
+          <button type="button" data-modo="descripcion" class="activa">Por descripción</button>
+          <button type="button" data-modo="codigo">Por código</button>
+          <button type="button" data-modo="categoria">Por categoría</button>
+        </div>
+        <div id="cobrarCategorias" class="chips oculto"></div>
+        <div class="buscarFila">
+          <input id="cobrarSearch" placeholder="Escribe la descripción…" autocomplete="off" enterkeyhint="search">
+          <button class="btn" id="btnBuscarCobrar" type="button">🔍 Buscar</button>
+          <button class="btn verde" id="btnCamara" type="button">📷 Escanear con cámara</button>
+        </div>
+        <div class="info" id="cobrarSearchInfo" style="margin-top:6px"></div>
       </div>
       <div id="cobrarResultados"></div>
 
@@ -178,10 +219,10 @@
         <button class="btn gris" id="btnAddServicio">Agregar servicio</button>
       </div>
 
-      <table>
+      <div class="tablaScroll"><table>
         <thead><tr><th>Producto / servicio</th><th>Precio lista</th><th>Cantidad</th><th>Subtotal con descuento</th><th></th></tr></thead>
         <tbody id="cartTable"></tbody>
-      </table>
+      </table></div>
     </section>
 
     <!-- VENTAS -->
@@ -212,6 +253,13 @@
       </div>
     </section>
   </main>
+</div>
+
+<div id="camaraOverlay">
+  <div style="color:#fff;font-size:19px;font-weight:bold">Apunta la cámara al código de barras</div>
+  <video id="camaraVideo" playsinline muted autoplay></video>
+  <div class="info" id="camaraInfo">Abriendo cámara…</div>
+  <button class="btn rojo" id="btnCerrarCamara" type="button">Cerrar</button>
 </div>
 
 <div id="voucher"></div>
@@ -398,6 +446,9 @@ var carrito = [];             // {pid|null, name, code, price, qty}
 var editandoId = null;
 var precioManual = false;
 var sincronizado = false;
+var cobrarModo = "descripcion";   // "descripcion" | "codigo" | "categoria"
+var cobrarCategoria = "";
+var CATEGORIAS_VOLTEX = ["Iluminación LED", "Seguridad", "Multimedia", "Audio", "Tapicería", "Polarizado"];
 
 function configEsReal(){
   return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf("CAMBIAR") < 0
@@ -447,6 +498,47 @@ function persistirAnulacion(v){
   return fs.collection("ventas").doc(v.id).update({ voided: true });
 }
 function productoPorId(id){ return DB.productos.find(function(p){ return p.id === id; }); }
+/* Búsqueda de Cobrar (funciones puras, probables en Node).
+   Nunca devuelve costos: en Cobrar no se muestra el costo a nadie. */
+function categoriasCobrar(productos){
+  var vistas = {}, lista = [];
+  function agregar(cat){
+    cat = String(cat || "").trim();
+    if(!cat) return;
+    var clave = sinTildes(cat);
+    if(vistas[clave]) return;
+    vistas[clave] = true; lista.push(cat);
+  }
+  CATEGORIAS_VOLTEX.forEach(agregar);
+  (productos || []).forEach(function(p){ agregar(p.cat); });
+  return lista;
+}
+function buscarProductosCobrar(productos, modoBusqueda, texto, categoria){
+  var q = sinTildes(texto), res = [];
+  productos = productos || [];
+  if(modoBusqueda === "categoria"){
+    var cat = sinTildes(categoria);
+    if(cat) res = productos.filter(function(p){ return sinTildes(p.cat) === cat; });
+    else if(q) res = productos.filter(function(p){ return sinTildes(p.cat).indexOf(q) >= 0; });
+  }else if(!q){
+    return [];
+  }else if(modoBusqueda === "codigo"){
+    res = productos.filter(function(p){ return sinTildes(p.code).indexOf(q) >= 0; });
+    res.sort(function(a, b){
+      var ea = sinTildes(a.code) === q ? 0 : 1, eb = sinTildes(b.code) === q ? 0 : 1;
+      return ea - eb || String(a.name).localeCompare(String(b.name));
+    });
+    return res;
+  }else{ /* descripción: todas las palabras deben estar en el nombre */
+    var palabras = q.split(/\s+/).filter(Boolean);
+    res = productos.filter(function(p){
+      var nombre = sinTildes(p.name);
+      return palabras.every(function(w){ return nombre.indexOf(w) >= 0; });
+    });
+  }
+  res.sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+  return res;
+}
 function productoPorCodigo(code){
   code = String(code || "").trim();
   return DB.productos.find(function(p){ return String(p.code || "").trim() === code; });
@@ -472,14 +564,13 @@ function mostrarTab(nombre){
     $("tab-" + t).classList.toggle("activa", t === nombre);
     $("tabBtn-" + t).classList.toggle("activa", t === nombre);
   });
-  if(nombre === "cobrar") setTimeout(function(){ $("scanInput").focus(); }, 50);
+  if(nombre === "cobrar") setTimeout(enfocarEscaneo, 50);
 }
 function aplicarRol(){
   $("tabBtn-inventario").classList.toggle("oculto", !esAdmin());
   $("tabBtn-ventas").classList.toggle("oculto", !esAdmin());
   $("tabBtn-usuarios").classList.toggle("oculto", !esAdmin());
-  $("cobrarBuscador").classList.toggle("oculto", !esAdmin());
-  $("cobrarResultados").classList.toggle("oculto", !esAdmin());
+  /* El buscador de Cobrar lo usa también el vendedor; no muestra costos. */
   mostrarTab(esAdmin() ? "inventario" : "cobrar");
   actualizarPill();
 }
@@ -489,8 +580,16 @@ function entrarApp(){
   aplicarRol();
   renderTodo();
 }
+function enfocarEscaneo(){
+  /* Con pistola/mouse el foco queda en el escaneo; en pantalla táctil
+     no se fuerza, para que no se abra el teclado del teléfono solo. */
+  try{
+    if(window.matchMedia && window.matchMedia("(pointer:fine)").matches) $("scanInput").focus();
+  }catch(e){}
+}
 function renderTodo(){
   actualizarPill();
+  renderCategoriasCobrar();
   if(esAdmin()){ renderInventario(); renderVentas(); renderUsuarios(); }
   renderCarrito();
 }
@@ -673,6 +772,184 @@ function escanearCodigo(code){
   $("scanInfo").textContent = "✔ " + p.name + " — lista " + fmt(precioLista(p.price)) + ", con descuento " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
   agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
 }
+/* ----- Buscador de Cobrar: botón Buscar, modos y categorías ----- */
+function renderCategoriasCobrar(){
+  var cont = $("cobrarCategorias");
+  if(!cont) return;
+  cont.innerHTML = categoriasCobrar(DB.productos).map(function(cat){
+    var n = DB.productos.filter(function(p){ return sinTildes(p.cat) === sinTildes(cat); }).length;
+    return '<button type="button" data-categoria="' + esc(cat) + '"' +
+      (sinTildes(cat) === sinTildes(cobrarCategoria) ? ' class="activa"' : "") + ">" +
+      esc(cat) + " (" + n + ")</button>";
+  }).join("");
+}
+function ejecutarBusquedaCobrar(){
+  var texto = $("cobrarSearch").value;
+  var res = buscarProductosCobrar(DB.productos, cobrarModo, texto, cobrarCategoria);
+  var info = $("cobrarSearchInfo");
+  if(cobrarModo === "categoria" && !cobrarCategoria && !sinTildes(texto)){
+    info.textContent = "Toca una categoría para ver sus productos, o escribe parte del nombre de la categoría y toca Buscar.";
+    $("cobrarResultados").innerHTML = "";
+    return;
+  }
+  if(cobrarModo !== "categoria" && !sinTildes(texto)){
+    info.textContent = cobrarModo === "codigo"
+      ? "Escribe el código (completo o una parte) y toca Buscar."
+      : "Escribe parte de la descripción y toca Buscar.";
+    $("cobrarResultados").innerHTML = "";
+    return;
+  }
+  info.textContent = res.length
+    ? res.length + (res.length === 1 ? " producto encontrado." : " productos encontrados.") +
+      (res.length > 30 ? " Se muestran los primeros 30; afina la búsqueda." : "")
+    : "Sin resultados. Revisa lo escrito o prueba otro modo de búsqueda.";
+  $("cobrarResultados").innerHTML = res.slice(0, 30).map(function(p){
+    return '<div class="resultado"><div class="datos">' +
+      '<div class="nombre">' + esc(p.name) + "</div>" +
+      '<div class="info">Código: ' + esc(p.code || "—") + " · " + esc(p.cat || "Sin categoría") +
+      " · Stock: " + (p.stock || 0) + ((p.stock || 0) <= 0 ? ' <span class="alerta">sin stock</span>' : "") + "</div>" +
+      '<div class="precios"><span class="lista">' + fmt(precioLista(p.price)) + '</span> ' +
+      '<span class="condesc">' + fmt(p.price) + " con descuento</span></div></div>" +
+      '<button class="btn verde" type="button" data-agregar="' + p.id + '">Agregar</button></div>';
+  }).join("");
+}
+function ponerModoCobrar(modoNuevo){
+  cobrarModo = modoNuevo;
+  var botones = $("cobrarModos").querySelectorAll("button[data-modo]");
+  botones.forEach(function(b){ b.classList.toggle("activa", b.dataset.modo === modoNuevo); });
+  $("cobrarCategorias").classList.toggle("oculto", modoNuevo !== "categoria");
+  $("cobrarSearch").placeholder =
+    modoNuevo === "codigo" ? "Escribe el código…" :
+    modoNuevo === "categoria" ? "O escribe la categoría…" : "Escribe la descripción…";
+  if(modoNuevo === "categoria"){ renderCategoriasCobrar(); ejecutarBusquedaCobrar(); }
+  else if(sinTildes($("cobrarSearch").value)) ejecutarBusquedaCobrar();
+  else { $("cobrarResultados").innerHTML = ""; $("cobrarSearchInfo").textContent = ""; }
+}
+
+/* ----- Escaneo con la cámara del teléfono -----
+   Primero el lector nativo BarcodeDetector (Chrome/Android).
+   Si no existe, se carga ZXing desde CDN solo en ese momento.
+   La cámara exige HTTPS (GitHub Pages lo es) o localhost. */
+var camaraStream = null, camaraTimer = null, camaraControles = null, camaraLeyendo = false;
+function cerrarCamara(){
+  camaraLeyendo = false;
+  if(camaraTimer){ clearInterval(camaraTimer); camaraTimer = null; }
+  if(camaraControles){ try{ camaraControles.stop(); }catch(e){} camaraControles = null; }
+  if(camaraStream){ camaraStream.getTracks().forEach(function(t){ t.stop(); }); camaraStream = null; }
+  var video = $("camaraVideo");
+  if(video){ try{ video.pause(); }catch(e){} video.srcObject = null; }
+  $("camaraOverlay").classList.remove("abierto");
+}
+function codigoLeidoCamara(code){
+  code = String(code || "").trim();
+  cerrarCamara();
+  if(!code) return;
+  var p = productoPorCodigo(code);
+  if(p){
+    agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
+    $("scanInfo").textContent = "✔ " + p.name + " agregado — lista " + fmt(precioLista(p.price)) +
+      ", con descuento " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
+  }else{
+    ponerModoCobrar("codigo");
+    $("cobrarSearch").value = code;
+    ejecutarBusquedaCobrar();
+    $("scanInfo").textContent = "⚠ Código no encontrado: " + code + ". Quedó escrito en la búsqueda por código para que lo revises.";
+  }
+}
+function errorCamara(e){
+  cerrarCamara();
+  var nombre = e && e.name ? e.name : "";
+  var msg =
+    nombre === "NotAllowedError" || nombre === "SecurityError"
+      ? "Permiso de cámara denegado. Actívalo en el navegador para esta página, o escribe el código a mano y toca Buscar."
+    : nombre === "NotFoundError" || nombre === "OverconstrainedError"
+      ? "No se encontró una cámara en este equipo. Escribe el código a mano y toca Buscar."
+    : nombre === "NotReadableError"
+      ? "La cámara está ocupada por otra aplicación. Ciérrala e inténtalo de nuevo, o escribe el código a mano."
+      : "No se pudo abrir la cámara. Escribe el código a mano y toca Buscar.";
+  $("scanInfo").textContent = "⚠ " + msg;
+}
+function cargarZXing(){
+  if(window.ZXingBrowser) return Promise.resolve();
+  return new Promise(function(resolve, reject){
+    var sc = document.createElement("script");
+    sc.src = "https://unpkg.com/@zxing/browser@0.1.5/umd/zxing-browser.min.js";
+    sc.onload = function(){ window.ZXingBrowser ? resolve() : reject(new Error("ZXing no cargó")); };
+    sc.onerror = function(){ reject(new Error("ZXing no cargó")); };
+    document.head.appendChild(sc);
+  });
+}
+function escanearConZXing(video){
+  return cargarZXing().then(function(){
+    var lector = new window.ZXingBrowser.BrowserMultiFormatReader();
+    var alLeer = function(resultado){
+      if(resultado && camaraLeyendo) codigoLeidoCamara(resultado.getText());
+    };
+    if(typeof lector.decodeFromConstraints === "function"){
+      return lector.decodeFromConstraints(
+        { video: { facingMode: { ideal: "environment" } }, audio: false }, video, alLeer);
+    }
+    return lector.decodeFromVideoDevice(undefined, video, alLeer);
+  }).then(function(controles){
+    if(!camaraLeyendo){ if(controles) controles.stop(); return; }
+    camaraControles = controles;
+    $("camaraInfo").textContent = "Buscando el código… acerca el teléfono a la etiqueta.";
+  });
+}
+function abrirCamara(){
+  if(camaraLeyendo) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $("scanInfo").textContent = "⚠ Este navegador no permite usar la cámara aquí (se necesita HTTPS). Escribe el código a mano y toca Buscar.";
+    return;
+  }
+  camaraLeyendo = true;
+  $("camaraOverlay").classList.add("abierto");
+  $("camaraInfo").textContent = "Abriendo cámara… acepta el permiso si el teléfono lo pide.";
+  var video = $("camaraVideo");
+  var usarNativo = typeof window.BarcodeDetector !== "undefined";
+  var detector = null;
+  if(usarNativo){
+    try{
+      detector = new window.BarcodeDetector({
+        formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"]
+      });
+    }catch(e){ usarNativo = false; }
+  }
+  if(!usarNativo){
+    escanearConZXing(video).catch(function(e){
+      if(camaraLeyendo) errorCamara(e);
+    });
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
+    .then(function(stream){
+      if(!camaraLeyendo){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+      camaraStream = stream;
+      video.srcObject = stream;
+      return video.play();
+    })
+    .then(function(){
+      if(!camaraLeyendo) return;
+      $("camaraInfo").textContent = "Buscando el código… acerca el teléfono a la etiqueta.";
+      var fallos = 0;
+      camaraTimer = setInterval(function(){
+        if(!camaraLeyendo || video.readyState < 2) return;
+        detector.detect(video).then(function(codigos){
+          fallos = 0;
+          if(codigos && codigos.length && camaraLeyendo) codigoLeidoCamara(codigos[0].rawValue);
+        }).catch(function(){
+          /* Si el lector nativo falla seguido, se pasa a ZXing. */
+          if(++fallos >= 8 && camaraLeyendo){
+            clearInterval(camaraTimer); camaraTimer = null;
+            if(camaraStream){ camaraStream.getTracks().forEach(function(t){ t.stop(); }); camaraStream = null; }
+            video.srcObject = null;
+            escanearConZXing(video).catch(function(e){ if(camaraLeyendo) errorCamara(e); });
+          }
+        });
+      }, 250);
+    })
+    .catch(function(e){ if(camaraLeyendo) errorCamara(e); });
+}
 function cobrar(){
   if(!carrito.length){ alert("El carrito está vacío."); return; }
   var venta = {
@@ -696,7 +973,7 @@ function cobrar(){
   carrito = [];
   renderTodo();
   imprimirVoucher(venta);
-  $("scanInput").focus();
+  enfocarEscaneo();
 }
 
 /* Captura global de pistola (guía 9.3): ráfaga rápida de teclas.
@@ -967,7 +1244,7 @@ function conectarEventos(){
     if(!(precio > 0)){ alert("Escribe el precio del servicio."); return; }
     agregarAlCarrito({ pid: null, name: nombre, code: "", price: precio });
     $("svc-name").value = ""; $("svc-price").value = "";
-    $("scanInput").focus();
+    enfocarEscaneo();
   });
   $("cartTable").addEventListener("click", function(e){
     var btn = e.target.closest("button[data-cart]"); if(!btn) return;
@@ -976,26 +1253,47 @@ function conectarEventos(){
     if(btn.dataset.cart === "menos"){ carrito[i].qty--; if(carrito[i].qty <= 0) carrito.splice(i, 1); }
     if(btn.dataset.cart === "quitar") carrito.splice(i, 1);
     renderCarrito();
-    $("scanInput").focus();
+    enfocarEscaneo();
   });
+  /* Buscador de Cobrar: el botón Buscar funciona solo (en el teléfono
+     el filtrado al escribir puede fallar); igual se filtra al escribir. */
+  $("btnBuscarCobrar").addEventListener("click", ejecutarBusquedaCobrar);
+  $("cobrarModos").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-modo]"); if(!btn) return;
+    ponerModoCobrar(btn.dataset.modo);
+  });
+  $("cobrarCategorias").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-categoria]"); if(!btn) return;
+    cobrarCategoria = sinTildes(cobrarCategoria) === sinTildes(btn.dataset.categoria) ? "" : btn.dataset.categoria;
+    renderCategoriasCobrar();
+    ejecutarBusquedaCobrar();
+  });
+  var buscarTimer = null;
   $("cobrarSearch").addEventListener("input", function(){
-    var q = sinTildes(this.value);
-    if(q.length < 2){ $("cobrarResultados").innerHTML = ""; return; }
-    var res = DB.productos.filter(function(p){ return sinTildes(p.code + " " + p.name).indexOf(q) >= 0; }).slice(0, 8);
-    $("cobrarResultados").innerHTML = res.map(function(p){
-      return '<button class="btn mini gris" data-agregar="' + p.id + '" style="margin:3px">' + esc(p.name) + " · lista " + fmt(precioLista(p.price)) + " · con descuento " + fmt(p.price) + " (stock " + p.stock + ")</button>";
-    }).join("") || '<span class="info">Sin resultados.</span>';
+    clearTimeout(buscarTimer);
+    var valor = this.value;
+    buscarTimer = setTimeout(function(){
+      if(sinTildes(valor).length >= 2 || cobrarModo === "categoria") ejecutarBusquedaCobrar();
+      else if(!sinTildes(valor)){ $("cobrarResultados").innerHTML = ""; $("cobrarSearchInfo").textContent = ""; }
+    }, 300);
   });
+  $("cobrarSearch").addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); ejecutarBusquedaCobrar(); }
+  });
+  $("btnCamara").addEventListener("click", abrirCamara);
+  $("btnCerrarCamara").addEventListener("click", cerrarCamara);
   $("cobrarResultados").addEventListener("click", function(e){
     var btn = e.target.closest("button[data-agregar]"); if(!btn) return;
     var p = productoPorId(btn.dataset.agregar);
-    if(p) agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
-    $("cobrarSearch").value = ""; $("cobrarResultados").innerHTML = "";
-    $("scanInput").focus();
+    if(p){
+      agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
+      $("scanInfo").textContent = "✔ " + p.name + " agregado a la venta.";
+    }
+    enfocarEscaneo();
   });
   /* Foco clavado en el campo de escaneo (guía 9.3) */
   $("tab-cobrar").addEventListener("click", function(e){
-    if(!/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(e.target.tagName)) $("scanInput").focus();
+    if(!/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(e.target.tagName)) enfocarEscaneo();
   });
 
   $("salesTable").addEventListener("click", function(e){
@@ -1028,6 +1326,7 @@ function init(){
 if(typeof document !== "undefined") init();
 if(typeof module !== "undefined" && module.exports){
   module.exports = { factorPorCosto: factorPorCosto, precioVentaSegunRegla: precioVentaSegunRegla,
+    buscarProductosCobrar: buscarProductosCobrar, categoriasCobrar: categoriasCobrar,
                      precioLista: precioLista, listaDeLinea: listaDeLinea, LISTA_PORCENTAJE: LISTA_PORCENTAJE,
                      parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt };
 }
