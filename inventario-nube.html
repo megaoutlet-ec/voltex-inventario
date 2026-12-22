@@ -59,6 +59,10 @@
   .tarjeta .grande{font-size:30px;font-weight:900;color:#fff}
   #panelVenta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#0a2a52,#071426);border:1px solid var(--azul);border-radius:14px;padding:16px 20px;margin-bottom:16px}
   #totalVenta{font-size:42px;font-weight:900;color:#fff}
+  #btnDescuento{min-height:52px;font-size:17px;padding:13px 20px}
+  #btnDescuento.aplicado{background:linear-gradient(180deg,#1db954,#128c3e);border-color:var(--verde);color:#fff}
+  #btnDescuento:disabled{opacity:.45;cursor:not-allowed}
+  #resumenVenta .totalCon{color:#fff;font-weight:900;font-size:17px}
   #btnCobrar{font-size:24px;padding:16px 44px;background:linear-gradient(180deg,#1db954,#0f7a34);border-color:var(--verde)}
   .info{color:var(--gris);font-size:14px}
   #factorInfo{color:var(--amarillo);font-weight:bold;font-size:14px;min-height:18px}
@@ -114,7 +118,7 @@
     #scanInput{font-size:16px;padding:12px 8px}
     #btnBuscarCobrar{padding:10px 10px} #btnCamara{padding:10px 12px}
     #panelVenta{padding:14px} #totalVenta{font-size:34px}
-    #btnCobrar{width:100%;padding:15px}
+    #btnCobrar{width:100%;padding:15px} #btnDescuento{width:100%;min-height:52px} #resumenVenta{text-align:left}
     table{font-size:14px} th,td{padding:7px 6px}
   }
   @media print{
@@ -190,7 +194,7 @@
         <button class="btn gris oculto" id="btnCancelarEdicion">Cancelar</button>
       </div>
       <div id="factorInfo"></div>
-      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$3 ×2,0 · $3–5 ×1,8 · $5–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). El precio de lista se muestra 10% más alto y al cobrar se genera el descuento, quedando el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
+      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$3 ×2,0 · $3–5 ×1,8 · $5–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). El precio de lista se muestra 10% más alto; el descuento NO es automático: al cobrar solo se aplica si presionas «🏷️ Aplicar descuento», y ahí queda el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
 
       <div class="fila" style="margin-top:16px">
         <div class="campo" style="flex:1;min-width:220px"><label>Buscar</label><input id="searchInput" placeholder="Código, descripción o categoría…"></div>
@@ -211,10 +215,11 @@
     <!-- COBRAR -->
     <section class="tab" id="tab-cobrar">
       <div id="panelVenta">
-        <div><div class="info">VENTA ACTUAL</div><div id="totalVenta">$0,00</div><div id="resumenVenta"></div></div>
+        <div><div class="info" id="etiquetaTotal">TOTAL SIN DESCUENTO</div><div id="totalVenta">$0,00</div><div id="resumenVenta"></div></div>
         <div class="campo"><label>Forma de pago</label>
           <select id="payMethod"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select>
         </div>
+        <button class="btn promo" id="btnDescuento" type="button">🏷️ Aplicar descuento</button>
         <button class="btn" id="btnCobrar">COBRAR</button>
       </div>
       <div id="cobrarBuscador" style="margin-top:16px">
@@ -242,7 +247,7 @@
       </div>
 
       <div class="tablaScroll"><table>
-        <thead><tr><th>Producto / servicio</th><th>Precio lista</th><th>Cantidad</th><th>Subtotal con descuento</th><th></th></tr></thead>
+        <thead><tr><th>Producto / servicio</th><th>Precio lista</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
         <tbody id="cartTable"></tbody>
       </table></div>
     </section>
@@ -373,7 +378,7 @@ function precioVentaSegunRegla(costo){
 }
 
 /* Precio de LISTA: el precio acordado (regla VOLTEX) se muestra subido
-   este porcentaje; al cobrar se genera el descuento y el cliente paga
+   este porcentaje; el descuento solo se aplica si se presiona el botón al cobrar, y ahí el cliente paga
    exactamente el precio acordado. Cambia el número si quieres otro %. */
 var LISTA_PORCENTAJE = 10;
 function precioLista(precioAcordado){
@@ -523,6 +528,7 @@ var rol = "admin";            // "admin" | "vendedor"
 var correoUsuario = "";
 var fs = null, auth = null;   // Firestore / Auth cuando hay nube
 var carrito = [];             // {pid|null, name, code, price, qty}
+var descuentoAplicado = false; // el descuento NO es automático: solo al presionar el botón
 var editandoId = null;
 var precioManual = false;
 var sincronizado = false;
@@ -793,7 +799,7 @@ function mostrarFactor(){
   info.textContent = (precioManual
     ? "Precio puesto a mano (la regla daría " + fmt(precioVentaSegunRegla(costo)) + " con ×" + String(f).replace(".", ",") + ")."
     : "Regla VOLTEX: costo " + fmt(costo) + " ×" + String(f).replace(".", ",") + " → con descuento " + fmt(acordado) + ".")
-    + " Precio lista: " + fmt(precioLista(acordado)) + " (al cobrar se descuenta y queda " + fmt(acordado) + ").";
+    + " Precio lista: " + fmt(precioLista(acordado)) + " (el descuento se aplica solo al presionar «Aplicar descuento» al cobrar; ahí queda " + fmt(acordado) + ").";
 }
 function aplicarReglaPrecio(){
   var costo = parseMoney($("p-cost").value);
@@ -897,19 +903,42 @@ function totalCarrito(){
 function subtotalListaCarrito(){
   return carrito.reduce(function(s, it){ return s + listaDeLinea(it) * it.qty; }, 0);
 }
+function totalesVenta(items, aplicado){
+  var sin = 0, con = 0;
+  (items || []).forEach(function(it){ sin += listaDeLinea(it) * it.qty; con += it.price * it.qty; });
+  sin = Math.round(sin * 100) / 100; con = Math.round(con * 100) / 100;
+  var descuento = Math.round((sin - con) * 100) / 100;
+  return { sinDescuento: sin, descuento: descuento, conDescuento: con,
+           total: aplicado ? con : sin };
+}
 function renderCarrito(){
-  var total = totalCarrito(), subLista = subtotalListaCarrito();
-  var descuento = Math.round((subLista - total) * 100) / 100;
-  $("totalVenta").textContent = fmt(total);
-  $("resumenVenta").innerHTML = descuento > 0
-    ? "Subtotal lista: " + fmt(subLista) + "<br><span class='desc'>Descuento (" + LISTA_PORCENTAJE + "%): −" + fmt(descuento) + "</span>"
-    : "";
+  if(!carrito.length) descuentoAplicado = false;
+  var t = totalesVenta(carrito, descuentoAplicado);
+  $("etiquetaTotal").textContent = descuentoAplicado ? "TOTAL CON DESCUENTO" : "TOTAL SIN DESCUENTO";
+  $("totalVenta").textContent = fmt(t.total);
+  $("resumenVenta").innerHTML = !carrito.length ? "" : descuentoAplicado
+    ? "Total sin descuento: " + fmt(t.sinDescuento) +
+      "<br><span class='desc'>Descuento (" + LISTA_PORCENTAJE + "%): −" + fmt(t.descuento) + "</span>" +
+      "<br><span class='totalCon'>Total con descuento: " + fmt(t.conDescuento) + "</span>"
+    : "Total sin descuento: " + fmt(t.sinDescuento);
+  var btnDesc = $("btnDescuento");
+  btnDesc.textContent = descuentoAplicado ? "🏷️ Quitar descuento" : "🏷️ Aplicar descuento";
+  btnDesc.classList.toggle("aplicado", descuentoAplicado);
+  btnDesc.disabled = !(t.descuento > 0);
   $("cartTable").innerHTML = carrito.length ? carrito.map(function(it, i){
+    var precioCelda = it.pid
+      ? (descuentoAplicado
+          ? "<span class='lista'>" + fmt(listaDeLinea(it)) + "</span><br><span class='condesc'>" + fmt(it.price) + " con descuento</span>"
+          : fmt(listaDeLinea(it)) + "<br><span class='info'>si aplica descuento: " + fmt(it.price) + "</span>")
+      : fmt(it.price);
+    var subtotalCelda = descuentoAplicado && it.pid
+      ? "<span class='lista'>" + fmt(listaDeLinea(it) * it.qty) + "</span><br><b>" + fmt(it.price * it.qty) + "</b>"
+      : "<b>" + fmt(listaDeLinea(it) * it.qty) + "</b>";
     return "<tr><td>" + esc(it.name) + (it.code ? ' <span class="info">(' + esc(it.code) + ")</span>" : "") + "</td>" +
-      "<td>" + (it.pid ? "<span class='lista'>" + fmt(listaDeLinea(it)) + "</span><br><span class='condesc'>" + fmt(it.price) + "</span>" : fmt(it.price)) + "</td>" +
+      "<td>" + precioCelda + "</td>" +
       '<td><button class="btn mini gris" data-cart="menos" data-i="' + i + '">−</button> ' + it.qty +
       ' <button class="btn mini gris" data-cart="mas" data-i="' + i + '">+</button></td>' +
-      "<td><b>" + fmt(it.price * it.qty) + "</b></td>" +
+      "<td>" + subtotalCelda + "</td>" +
       '<td><button class="btn mini rojo" data-cart="quitar" data-i="' + i + '">Quitar</button></td></tr>';
   }).join("") : '<tr><td colspan="5" class="info">Carrito vacío. Escanea un producto para empezar.</td></tr>';
 }
@@ -927,7 +956,7 @@ function escanearCodigo(code){
     $("scanInfo").textContent = "⚠ Código " + code + " no encontrado en el inventario.";
     return;
   }
-  $("scanInfo").textContent = "✔ " + p.name + " — lista " + fmt(precioLista(p.price)) + ", con descuento " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
+  $("scanInfo").textContent = "✔ " + p.name + " — lista " + fmt(precioLista(p.price)) + ", si aplica descuento " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
   agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
 }
 /* ----- Buscador de Cobrar: botón Buscar, modos y categorías ----- */
@@ -967,7 +996,7 @@ function ejecutarBusquedaCobrar(){
       '<div class="info">Código: ' + esc(p.code || "—") + " · " + esc(p.cat || "Sin categoría") +
       " · Stock: " + (p.stock || 0) + ((p.stock || 0) <= 0 ? ' <span class="alerta">sin stock</span>' : "") + "</div>" +
       '<div class="precios"><span class="lista">' + fmt(precioLista(p.price)) + '</span> ' +
-      '<span class="condesc">' + fmt(p.price) + " con descuento</span></div></div>" +
+      '<span class="condesc">' + fmt(p.price) + " si aplica descuento</span></div></div>" +
       '<button class="btn verde" type="button" data-agregar="' + p.id + '">Agregar</button></div>';
   }).join("");
 }
@@ -1006,7 +1035,7 @@ function codigoLeidoCamara(code){
   if(p){
     agregarAlCarrito({ pid: p.id, name: p.name, code: p.code, price: p.price });
     $("scanInfo").textContent = "✔ " + p.name + " agregado — lista " + fmt(precioLista(p.price)) +
-      ", con descuento " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
+      ", si aplica descuento " + fmt(p.price) + (p.stock <= 0 ? " (sin stock)" : "");
   }else{
     ponerModoCobrar("codigo");
     $("scanInput").value = code;
@@ -1115,12 +1144,12 @@ function cobrar(){
     num: siguienteNumVenta(),
     date: new Date().toISOString(),
     items: carrito.map(function(it){ return { pid: it.pid || null, name: it.name, code: it.code || "", price: it.price, listPrice: listaDeLinea(it), qty: it.qty }; }),
-    subtotalLista: Math.round(subtotalListaCarrito() * 100) / 100,
-    descuento: Math.round((subtotalListaCarrito() - totalCarrito()) * 100) / 100,
-    total: Math.round(totalCarrito() * 100) / 100,
+    descuento: descuentoAplicado ? totalesVenta(carrito, true).descuento : 0,
+    total: totalesVenta(carrito, descuentoAplicado).total,
     pay: $("payMethod").value,
     voided: false
   };
+  if(descuentoAplicado) venta.subtotalLista = totalesVenta(carrito, true).sinDescuento;
   venta.items.forEach(function(it){
     if(!it.pid) return;
     var p = productoPorId(it.pid);
@@ -1129,6 +1158,7 @@ function cobrar(){
   DB.ventas.push(venta);
   persistirVenta(venta).catch(function(e){ alert("La venta se registró en pantalla pero no se pudo guardar: " + e.message); });
   carrito = [];
+  descuentoAplicado = false;
   renderTodo();
   imprimirVoucher(venta);
   enfocarEscaneo();
@@ -1429,6 +1459,10 @@ function conectarEventos(){
 
   /* Cobrar */
   $("btnCobrar").addEventListener("click", cobrar);
+  $("btnDescuento").addEventListener("click", function(){
+    descuentoAplicado = !descuentoAplicado;
+    renderCarrito();
+  });
   $("btnAddServicio").addEventListener("click", function(){
     var nombre = $("svc-name").value.trim() || "Servicio / instalación";
     var precio = parseMoney($("svc-price").value);
@@ -1519,7 +1553,7 @@ if(typeof module !== "undefined" && module.exports){
     buscarProductosCobrar: buscarProductosCobrar, categoriasCobrar: categoriasCobrar,
                      precioLista: precioLista, listaDeLinea: listaDeLinea, LISTA_PORCENTAJE: LISTA_PORCENTAJE,
                      parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt,
-                     precioPromocional: precioPromocional, mensajePromocion: mensajePromocion };
+                     precioPromocional: precioPromocional, mensajePromocion: mensajePromocion, totalesVenta: totalesVenta };
 }
 </script>
 <script>
