@@ -92,6 +92,22 @@
   #camaraOverlay.abierto{display:flex}
   #camaraVideo{width:100%;max-width:540px;max-height:62vh;background:#000;border:2px solid var(--azul);border-radius:14px;object-fit:cover}
   #btnCerrarCamara{min-height:50px;min-width:160px;font-size:17px}
+  /* Promoción: panel para preparar datos para Muse (solo administrador) */
+  #promoOverlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:70;display:none;align-items:flex-end;justify-content:center;padding:0}
+  #promoOverlay.abierto{display:flex}
+  #promoPanel{background:var(--panel);border:1px solid var(--azul);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px;box-shadow:0 -8px 40px rgba(0,144,255,.35)}
+  #promoPanel h3{margin:0 0 4px;font-size:21px}
+  #promoDatos{background:var(--panel2);border:1px solid var(--borde);border-left:5px solid var(--amarillo);border-radius:12px;padding:12px 14px;margin:10px 0}
+  #promoDatos .nombre{color:#fff;font-weight:bold;font-size:18px;overflow-wrap:anywhere}
+  #promoPanel .campo{flex:1 1 140px;min-width:0}
+  #promoPanel input{width:100%;min-height:48px}
+  #promoResultado{color:var(--amarillo);font-weight:bold;min-height:20px;margin:10px 0 2px}
+  #promoInfo{color:var(--verde);font-weight:bold;min-height:20px;margin-top:10px}
+  #promoTexto{width:100%;min-height:190px;background:#060b16;border:1px solid var(--borde);color:#fff;border-radius:8px;padding:10px 12px;font-size:15px;font-family:inherit;margin-top:10px}
+  .promoBotones{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .promoBotones button{flex:1 1 150px;min-height:50px}
+  button.btn.promo{background:linear-gradient(180deg,#b8860b,#8a6508);border-color:var(--amarillo);color:#fff8d6}
+  @media (min-width:561px){#promoOverlay{align-items:center;padding:18px}#promoPanel{border-radius:16px}}
   @media (max-width:560px){
     main{padding:10px} section.tab{padding:12px} nav{padding:10px 10px 0}
     nav button{padding:11px 13px;font-size:15px}
@@ -268,6 +284,30 @@
   <button class="btn rojo" id="btnCerrarCamara" type="button">Cerrar</button>
 </div>
 
+<div id="promoOverlay" role="dialog" aria-modal="true" aria-labelledby="promoTitulo">
+  <div id="promoPanel">
+    <h3 id="promoTitulo">🏷️ Promocionar producto</h3>
+    <div class="info">Completa la promoción y copia los datos para pegarlos en el chat con Muse, junto con la foto real del producto.</div>
+    <div id="promoDatos"></div>
+    <div class="fila">
+      <div class="campo"><label>Descuento %</label><input id="promo-descuento" type="number" min="0" max="100" step="1" inputmode="decimal" placeholder="Ej. 20"></div>
+      <div class="campo"><label>Precio promocional $</label><input id="promo-precio" inputmode="decimal" placeholder="0,00"></div>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <div class="campo"><label>Vigencia</label><input id="promo-vigencia" placeholder="Ej. hasta el 24 de diciembre"></div>
+      <div class="campo"><label>Nota</label><input id="promo-nota" placeholder="Ej. instalación incluida"></div>
+    </div>
+    <div id="promoResultado"></div>
+    <div class="promoBotones">
+      <button class="btn verde" id="btnCopiarPromo" type="button">📋 Copiar datos para Muse</button>
+      <button class="btn" id="btnCompartirPromo" type="button">Compartir</button>
+      <button class="btn gris" id="btnCerrarPromo" type="button">Cerrar</button>
+    </div>
+    <div id="promoInfo"></div>
+    <textarea id="promoTexto" class="oculto" readonly></textarea>
+  </div>
+</div>
+
 <div id="voucher"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -359,6 +399,39 @@ function precioLista(precioAcordado){
 function listaDeLinea(it){
   if(it.listPrice != null) return it.listPrice;
   return it.pid ? precioLista(it.price) : it.price;
+}
+
+/* ---------- Promoción: datos para trabajar el banner con Muse ---------- */
+function precioPromocional(precioActual, descuentoPct){
+  precioActual = Number(precioActual) || 0;
+  var pct = Number(descuentoPct) || 0;
+  if(!(precioActual > 0) || !(pct > 0)) return Math.max(0, Math.round(precioActual * 100) / 100);
+  if(pct >= 100) return 0;
+  return redondeoComercial(precioActual * (1 - pct / 100), 0);
+}
+function mensajePromocion(p, datos){
+  datos = datos || {};
+  var actual = Number(p.price) || 0;
+  var descuento = Number(datos.descuento) || 0;
+  var promo = datos.precioPromo != null && datos.precioPromo !== "" ? Number(datos.precioPromo) : null;
+  if(promo == null && descuento > 0) promo = precioPromocional(actual, descuento);
+  if(promo != null && !(descuento > 0) && actual > 0 && promo < actual)
+    descuento = Math.round((1 - promo / actual) * 1000) / 10;
+  var lineas = ["🏷️ PROMOCIÓN VOLTEX — quiero generar el banner de este producto",
+    "Producto: " + (p.name || "")];
+  if(p.code) lineas.push("Código: " + p.code);
+  if(p.cat) lineas.push("Categoría: " + p.cat);
+  lineas.push("Precio lista: " + fmt(precioLista(actual)));
+  lineas.push("Precio actual: " + fmt(actual));
+  if(promo != null){
+    var pctTxt = descuento ? String(descuento).replace(".", ",") + "% → " : "";
+    lineas.push("Descuento promo: " + pctTxt + "Precio promo: " + fmt(Math.max(0, promo)));
+  }
+  lineas.push("Vigencia: " + (datos.vigencia ? datos.vigencia : "por definir"));
+  lineas.push("Stock: " + (p.stock != null ? p.stock : 0));
+  if(datos.nota) lineas.push("Nota: " + datos.nota);
+  lineas.push("Te subo la foto real del producto para generar el banner antes y después con el texto de publicación.");
+  return lineas.join("\n");
 }
 
 /* ---------- Utilidades ---------- */
@@ -626,10 +699,88 @@ function renderInventario(){
           '<button class="btn mini gris" data-accion="menos" data-id="' + p.id + '">−</button> ' +
           '<button class="btn mini gris" data-accion="mas" data-id="' + p.id + '">+</button> ' +
           '<button class="btn mini" data-accion="editar" data-id="' + p.id + '">Editar</button> ' +
+          (esAdmin() ? '<button class="btn mini promo" data-accion="promocion" data-id="' + p.id + '">🏷️ Promoción</button> ' : "") +
           '<button class="btn mini rojo" data-accion="borrar" data-id="' + p.id + '">Borrar</button>' +
         "</td></tr>";
     }).join("");
   $("productTable").innerHTML = filas || '<tr><td colspan="8" class="info">Sin productos todavía. Agrega el primero arriba o importa un CSV.</td></tr>';
+}
+
+/* ---------- Panel Promocionar producto (solo administrador) ---------- */
+var promoProductoId = null, promoPrecioManual = false;
+function abrirPromocion(id){
+  if(!esAdmin()) return;
+  var p = productoPorId(id); if(!p) return;
+  promoProductoId = id; promoPrecioManual = false;
+  ["promo-descuento","promo-precio","promo-vigencia","promo-nota"].forEach(function(c){ $(c).value = ""; });
+  $("promoInfo").textContent = "";
+  $("promoTexto").value = ""; $("promoTexto").classList.add("oculto");
+  $("promoDatos").innerHTML =
+    '<div class="nombre">' + esc(p.name) + "</div>" +
+    '<div class="info">' + (p.code ? "Código: " + esc(p.code) + " · " : "") +
+    (p.cat ? "Categoría: " + esc(p.cat) + " · " : "") + "Stock: " + (p.stock || 0) + "</div>" +
+    '<div style="margin-top:4px"><span class="lista">' + fmt(precioLista(p.price)) + '</span> ' +
+    '<span class="condesc">' + fmt(p.price) + " con descuento</span></div>";
+  $("btnCompartirPromo").style.display = (navigator.share ? "" : "none");
+  actualizarPromo();
+  $("promoOverlay").classList.add("abierto");
+}
+function cerrarPromocion(){
+  $("promoOverlay").classList.remove("abierto");
+  promoProductoId = null;
+}
+function datosPromocionActual(){
+  var descuento = parseMoney($("promo-descuento").value);
+  var precioPromo = $("promo-precio").value.trim() === "" ? null : parseMoney($("promo-precio").value);
+  return { descuento: descuento, precioPromo: precioPromo,
+           vigencia: $("promo-vigencia").value.trim(), nota: $("promo-nota").value.trim() };
+}
+function actualizarPromo(){
+  var p = productoPorId(promoProductoId); if(!p) return;
+  var datos = datosPromocionActual();
+  var texto = "";
+  if(datos.precioPromo != null){
+    var pct = p.price > 0 && datos.precioPromo < p.price
+      ? Math.round((1 - datos.precioPromo / p.price) * 1000) / 10 : 0;
+    texto = "Precio promo: " + fmt(Math.max(0, datos.precioPromo)) +
+      (pct ? " (" + String(pct).replace(".", ",") + "% menos que " + fmt(p.price) + ")" : "");
+  }else if(datos.descuento > 0){
+    texto = "Precio promo: " + fmt(precioPromocional(p.price, datos.descuento)) +
+      " (" + String(datos.descuento).replace(".", ",") + "% menos que " + fmt(p.price) + ")";
+  }
+  $("promoResultado").textContent = texto;
+}
+function textoPromocionActual(){
+  var p = productoPorId(promoProductoId); if(!p) return "";
+  return mensajePromocion(p, datosPromocionActual());
+}
+function mostrarTextoPromo(texto){
+  var ta = $("promoTexto");
+  ta.value = texto; ta.classList.remove("oculto");
+  ta.focus(); ta.select();
+}
+function copiarPromocion(){
+  var texto = textoPromocionActual(); if(!texto) return;
+  var listo = function(){
+    $("promoInfo").textContent = "✔ Datos copiados. Pégalos en el chat con Muse y sube la foto real del producto.";
+  };
+  var fallo = function(){
+    mostrarTextoPromo(texto);
+    $("promoInfo").textContent = "Copia el texto de abajo y pégalo en el chat con Muse, junto con la foto real del producto.";
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(listo).catch(function(){
+      mostrarTextoPromo(texto);
+      try{ document.execCommand("copy") ? listo() : fallo(); }catch(e){ fallo(); }
+    });
+  }else{
+    mostrarTextoPromo(texto);
+    try{ document.execCommand("copy") ? listo() : fallo(); }catch(e){ fallo(); }
+  }
+}
+function compartirPromocion(){
+  var texto = textoPromocionActual(); if(!texto || !navigator.share) return;
+  navigator.share({ title: "Promoción VOLTEX", text: texto }).catch(function(){});
 }
 
 function mostrarFactor(){
@@ -1224,12 +1375,30 @@ function conectarEventos(){
   $("btnGuardarProducto").addEventListener("click", guardarProducto);
   $("btnCancelarEdicion").addEventListener("click", limpiarFormulario);
   $("searchInput").addEventListener("input", renderInventario);
+  /* Panel de promoción */
+  $("promo-descuento").addEventListener("input", function(){
+    var p = productoPorId(promoProductoId);
+    var pct = parseMoney(this.value);
+    promoPrecioManual = false;
+    if(p && pct > 0) $("promo-precio").value = numCSV(precioPromocional(p.price, pct));
+    if(!(pct > 0)) $("promo-precio").value = "";
+    actualizarPromo();
+  });
+  $("promo-precio").addEventListener("input", function(){
+    promoPrecioManual = this.value.trim() !== "";
+    actualizarPromo();
+  });
+  $("btnCopiarPromo").addEventListener("click", copiarPromocion);
+  $("btnCompartirPromo").addEventListener("click", compartirPromocion);
+  $("btnCerrarPromo").addEventListener("click", cerrarPromocion);
+  $("promoOverlay").addEventListener("click", function(e){ if(e.target === this) cerrarPromocion(); });
   $("productTable").addEventListener("click", function(e){
     var btn = e.target.closest("button[data-accion]"); if(!btn) return;
     var p = productoPorId(btn.dataset.id); if(!p) return;
     if(btn.dataset.accion === "mas"){ p.stock++; persistirStock(p); renderInventario(); }
     if(btn.dataset.accion === "menos"){ p.stock--; persistirStock(p); renderInventario(); }
     if(btn.dataset.accion === "editar") editarProducto(p.id);
+    if(btn.dataset.accion === "promocion" && esAdmin()) abrirPromocion(p.id);
     if(btn.dataset.accion === "borrar"){
       if(!confirm("¿Borrar «" + p.name + "» del inventario?")) return;
       DB.productos = DB.productos.filter(function(x){ return x.id !== p.id; });
@@ -1348,7 +1517,8 @@ if(typeof module !== "undefined" && module.exports){
   module.exports = { factorPorCosto: factorPorCosto, precioVentaSegunRegla: precioVentaSegunRegla,
     buscarProductosCobrar: buscarProductosCobrar, categoriasCobrar: categoriasCobrar,
                      precioLista: precioLista, listaDeLinea: listaDeLinea, LISTA_PORCENTAJE: LISTA_PORCENTAJE,
-                     parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt };
+                     parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt,
+                     precioPromocional: precioPromocional, mensajePromocion: mensajePromocion };
 }
 </script>
 <script>
