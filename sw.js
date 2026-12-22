@@ -7,7 +7,7 @@
    - Firebase/Firestore/Auth y cualquier otro origen: pasan directo a la
      red, nunca se guardan en caché, para no romper la sesión ni la
      sincronización. */
-var CACHE = "voltex-inventario-v2";
+var CACHE = "voltex-inventario-v3";
 var SHELL = [
   "./inventario-nube.html",
   "./manifest.webmanifest",
