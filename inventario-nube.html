@@ -190,7 +190,7 @@
         <button class="btn gris oculto" id="btnCancelarEdicion">Cancelar</button>
       </div>
       <div id="factorInfo"></div>
-      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$5 ×1,8 · $5–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). El precio de lista se muestra 10% más alto y al cobrar se genera el descuento, quedando el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
+      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$3 ×2,0 · $3–5 ×1,8 · $5–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). El precio de lista se muestra 10% más alto y al cobrar se genera el descuento, quedando el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
 
       <div class="fila" style="margin-top:16px">
         <div class="campo" style="flex:1;min-width:220px"><label>Buscar</label><input id="searchInput" placeholder="Código, descripción o categoría…"></div>
@@ -339,10 +339,11 @@ var NEXTSALE_KEY = "voltex_next_sale";
 
 /* ---------- Regla de precios VOLTEX (confirmada por Mateo) ----------
    Costo con IVA incluido; instalación aparte; precios agresivos.
-   ≤$5 ×1,8 · >5–20 ×1,5 · >20–50 ×1,35 · >50–100 ×1,25 · >100 ×1,18
+   ≤$3 ×2,0 · >3–5 ×1,8 · >5–20 ×1,5 · >20–50 ×1,35 · >50–100 ×1,25 · >100 ×1,18
    Redondeo comercial a ,99 o ,50 (hacia abajo, nunca bajo el costo). */
 function factorPorCosto(costo){
   if(!(costo > 0)) return 0;
+  if(costo <= 3)  return 2.0;
   if(costo <= 5)  return 1.8;
   if(costo <= 20) return 1.5;
   if(costo <= 50) return 1.35;
