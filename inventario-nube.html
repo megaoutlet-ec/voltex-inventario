@@ -115,6 +115,21 @@
   .promoBotones button{flex:1 1 150px;min-height:50px}
   button.btn.promo{background:linear-gradient(180deg,#b8860b,#8a6508);border-color:var(--amarillo);color:#fff8d6}
   @media (min-width:561px){#promoOverlay{align-items:center;padding:18px}#promoPanel{border-radius:16px}}
+  /* Categorías: panel de gestión (solo administrador) */
+  #btnCategorias{min-height:44px}
+  #catOverlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:70;display:none;align-items:flex-end;justify-content:center;padding:0}
+  #catOverlay.abierto{display:flex}
+  #catPanel{background:var(--panel);border:1px solid var(--azul);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px;box-shadow:0 -8px 40px rgba(0,144,255,.35)}
+  #catPanel h3{margin:0 0 4px;font-size:21px}
+  .catFila{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--panel2);border:1px solid var(--borde);border-left:5px solid var(--azul);border-radius:12px;padding:8px 8px 8px 14px;margin:8px 0}
+  .catFila .datos{flex:1 1 auto;min-width:0}
+  .catFila .nombre{color:#fff;font-weight:bold;font-size:16px;overflow-wrap:anywhere}
+  .catFila button{flex:0 0 auto;min-height:44px;min-width:96px}
+  #catInfo{color:var(--amarillo);font-weight:bold;min-height:20px;margin-top:10px}
+  .catAgregar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;border-top:1px solid var(--borde);padding-top:14px}
+  .catAgregar input{flex:1 1 190px;min-width:0;min-height:48px}
+  .catAgregar button{flex:1 1 150px;min-height:48px}
+  @media (min-width:561px){#catOverlay{align-items:center;padding:18px}#catPanel{border-radius:16px}}
   @media (max-width:560px){
     main{padding:10px} section.tab{padding:12px} nav{padding:10px 10px 0}
     nav button{padding:11px 13px;font-size:15px}
@@ -204,6 +219,7 @@
 
       <div class="fila" style="margin-top:16px">
         <div class="campo" style="flex:1;min-width:220px"><label>Buscar</label><input id="searchInput" placeholder="Código, descripción o categoría…"></div>
+        <button class="btn gris" id="btnCategorias" type="button">🗂️ Categorías</button>
         <button class="btn gris" id="btnImportar">Importar lista (CSV)</button>
         <input type="file" id="fileCSV" accept=".csv,.txt" class="oculto">
         <button class="btn gris" id="btnExportar">Exportar CSV</button>
@@ -316,6 +332,20 @@
     </div>
     <div id="promoInfo"></div>
     <textarea id="promoTexto" class="oculto" readonly></textarea>
+  </div>
+</div>
+
+<div id="catOverlay" role="dialog" aria-modal="true" aria-labelledby="catTitulo">
+  <div id="catPanel">
+    <h3 id="catTitulo">🗂️ Categorías</h3>
+    <div class="info">Elimina las que no uses y añade nuevas abajo. Los cambios se ven de una en el formulario de producto y en Cobrar.</div>
+    <div id="catLista"></div>
+    <div id="catInfo"></div>
+    <div class="catAgregar">
+      <input id="cat-nueva" placeholder="Nombre de la nueva categoría" aria-label="Nueva categoría">
+      <button class="btn verde" id="btnAgregarCategoria" type="button">➕ Añadir categoría</button>
+      <button class="btn gris" id="btnCerrarCategorias" type="button">Cerrar</button>
+    </div>
   </div>
 </div>
 
@@ -528,7 +558,7 @@ function productosACSV(productos){
 /* ============================================================
    Estado y capa de datos (local o Firebase)
    ============================================================ */
-var DB = { productos: [], ventas: [], usuarios: [] };
+var DB = { productos: [], ventas: [], usuarios: [], categorias: null };
 var modo = "local";           // "local" | "nube"
 var rol = "admin";            // "admin" | "vendedor"
 var correoUsuario = "";
@@ -542,6 +572,13 @@ var cobrarModo = "descripcion";   // "descripcion" | "codigo" | "categoria"
 var cobrarCategoria = "";
 var CATEGORIAS_VOLTEX = ["Iluminación LED", "Seguridad", "Multimedia", "Audio", "Tapicería", "Polarizado", "Autolujos", "Electromecánica"];
 var CATEGORIA_NUEVA_VALOR = "__VOLTEX_NUEVA_CATEGORIA__";
+var CATEGORIAS_KEY = "voltex_categorias_v1";
+/* La lista de categorías se guarda en la nube en un documento especial
+   dentro de "ventas" (las reglas actuales no permiten una colección
+   "config"): el personal puede leerlo y solo el administrador lo cambia.
+   Ese documento se filtra y nunca aparece como venta. */
+var CONFIG_CATEGORIAS_ID = "__voltex_config_categorias";
+var nubeProductosRecibidos = false, nubeVentasRecibidas = false, nubeCategoriasRecibidas = false;
 
 function configEsReal(){
   return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf("CAMBIAR") < 0
@@ -553,11 +590,17 @@ function esAdmin(){ return rol === "admin"; }
 function cargarLocal(){
   try{
     var raw = localStorage.getItem(LOCAL_KEY);
-    if(raw){ var d = JSON.parse(raw); DB.productos = d.productos || []; DB.ventas = d.ventas || []; DB.usuarios = d.usuarios || []; }
+    if(raw){ var d = JSON.parse(raw); DB.productos = d.productos || []; DB.ventas = d.ventas || []; DB.usuarios = d.usuarios || []; if(Array.isArray(d.categorias)) DB.categorias = normalizarCategorias(d.categorias); }
+    var cacheCat = localStorage.getItem(CATEGORIAS_KEY);
+    if(cacheCat){ var lc = JSON.parse(cacheCat); if(Array.isArray(lc)) DB.categorias = normalizarCategorias(lc); }
   }catch(e){}
 }
 function guardarLocal(){
   try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(DB)); }catch(e){}
+  guardarCacheCategorias();
+}
+function guardarCacheCategorias(){
+  try{ if(Array.isArray(DB.categorias)) localStorage.setItem(CATEGORIAS_KEY, JSON.stringify(DB.categorias)); }catch(e){}
 }
 function siguienteNumVenta(){
   var n = parseInt(localStorage.getItem(NEXTSALE_KEY) || "1", 10) || 1;
@@ -593,7 +636,120 @@ function persistirAnulacion(v){
 function productoPorId(id){ return DB.productos.find(function(p){ return p.id === id; }); }
 /* Búsqueda de Cobrar (funciones puras, probables en Node).
    Nunca devuelve costos: en Cobrar no se muestra el costo a nadie. */
-function categoriasCobrar(productos){
+/* Gestión de categorías (funciones puras, probables en Node).
+   La lista guardada es la fuente de verdad una vez sembrada: eliminar
+   una estándar sin productos se mantiene. Las categorías que usan los
+   productos siempre aparecen (en uso) aunque no estén en la lista. */
+function normalizarCategorias(lista){
+  var vistas = {}, salida = [];
+  (lista || []).forEach(function(cat){
+    cat = String(cat || "").trim();
+    if(!cat || cat === CATEGORIA_NUEVA_VALOR) return;
+    var clave = sinTildes(cat);
+    if(vistas[clave]) return;
+    vistas[clave] = true; salida.push(cat);
+  });
+  return salida;
+}
+function sembrarCategorias(productos){
+  var lista = normalizarCategorias(CATEGORIAS_VOLTEX);
+  var vistas = {};
+  lista.forEach(function(cat){ vistas[sinTildes(cat)] = true; });
+  (productos || []).forEach(function(p){
+    var cat = String((p && p.cat) || "").trim();
+    if(cat && !vistas[sinTildes(cat)]){ vistas[sinTildes(cat)] = true; lista.push(cat); }
+  });
+  return lista;
+}
+function conteoPorCategoria(productos){
+  var conteo = {};
+  (productos || []).forEach(function(p){
+    var cat = String((p && p.cat) || "").trim();
+    if(!cat) return;
+    var clave = sinTildes(cat);
+    if(!conteo[clave]) conteo[clave] = { nombre: cat, productos: 0 };
+    conteo[clave].productos++;
+  });
+  return conteo;
+}
+function categoriasGestion(productos, listaGuardada){
+  var lista = Array.isArray(listaGuardada) ? normalizarCategorias(listaGuardada)
+                                           : sembrarCategorias(productos);
+  var conteo = conteoPorCategoria(productos), filas = [], vistas = {};
+  lista.forEach(function(cat){
+    var clave = sinTildes(cat); vistas[clave] = true;
+    filas.push({ nombre: cat, productos: conteo[clave] ? conteo[clave].productos : 0, enLista: true });
+  });
+  Object.keys(conteo).forEach(function(clave){
+    if(!vistas[clave]) filas.push({ nombre: conteo[clave].nombre, productos: conteo[clave].productos, enLista: false });
+  });
+  filas.sort(function(a, b){ return a.nombre.localeCompare(b.nombre, "es"); });
+  return filas;
+}
+function agregarCategoriaALista(listaGuardada, nombre, productos){
+  var lista = Array.isArray(listaGuardada) ? normalizarCategorias(listaGuardada)
+                                           : sembrarCategorias(productos);
+  nombre = String(nombre || "").trim();
+  if(!nombre) return { ok: false, lista: lista, error: "Escribe el nombre de la categoría." };
+  var clave = sinTildes(nombre);
+  var existe = lista.some(function(cat){ return sinTildes(cat) === clave; })
+    || !!(conteoPorCategoria(productos)[clave]);
+  if(existe) return { ok: false, lista: lista, error: "Esa categoría ya existe." };
+  return { ok: true, lista: lista.concat([nombre]), error: "" };
+}
+function eliminarCategoriaDeLista(listaGuardada, nombre, productos){
+  var lista = Array.isArray(listaGuardada) ? normalizarCategorias(listaGuardada)
+                                           : sembrarCategorias(productos);
+  nombre = String(nombre || "").trim();
+  var clave = sinTildes(nombre);
+  var enUso = conteoPorCategoria(productos)[clave];
+  var cantidad = enUso ? enUso.productos : 0;
+  if(cantidad > 0) return { ok: false, lista: lista, productos: cantidad,
+    error: "No se puede eliminar: " + cantidad + " producto(s) usan esta categoría. Cámbialos de categoría primero." };
+  if(!lista.some(function(cat){ return sinTildes(cat) === clave; }))
+    return { ok: false, lista: lista, productos: 0, error: "Esa categoría ya no está en la lista." };
+  return { ok: true, productos: 0, error: "",
+           lista: lista.filter(function(cat){ return sinTildes(cat) !== clave; }) };
+}
+function categoriasActuales(){
+  if(!Array.isArray(DB.categorias)) DB.categorias = sembrarCategorias(DB.productos);
+  return DB.categorias;
+}
+function persistirCategorias(){
+  guardarCacheCategorias();
+  if(modo === "local"){ guardarLocal(); return Promise.resolve(); }
+  return fs.collection("ventas").doc(CONFIG_CATEGORIAS_ID).set({
+    tipo: "config_categorias", categorias: DB.categorias.slice(),
+    actualizado: new Date().toISOString()
+  });
+}
+function refrescarCategoriasUI(){
+  poblarCategoriasFormulario();
+  renderCategoriasCobrar();
+  if($("catOverlay") && $("catOverlay").classList.contains("abierto")) renderCategoriasGestion();
+}
+function aplicarCategorias(nuevaLista, avisoOk){
+  DB.categorias = normalizarCategorias(nuevaLista);
+  refrescarCategoriasUI();
+  if(avisoOk) $("catInfo").textContent = avisoOk;
+  return persistirCategorias().catch(function(e){
+    $("catInfo").textContent = "Se guardó en este equipo, pero no se pudo sincronizar: " + e.message;
+  });
+}
+function asegurarCategoriasEnLista(nombres){
+  var lista = categoriasActuales().slice(), vistas = {}, cambio = false;
+  lista.forEach(function(cat){ vistas[sinTildes(cat)] = true; });
+  (nombres || []).forEach(function(cat){
+    cat = String(cat || "").trim();
+    if(cat && !vistas[sinTildes(cat)]){ vistas[sinTildes(cat)] = true; lista.push(cat); cambio = true; }
+  });
+  if(cambio){ DB.categorias = lista; persistirCategorias().catch(function(){}); }
+  return cambio;
+}
+function categoriasCobrar(productos, listaGuardada){
+  var base = Array.isArray(listaGuardada) ? normalizarCategorias(listaGuardada)
+             : (typeof DB !== "undefined" && Array.isArray(DB.categorias) ? DB.categorias
+             : CATEGORIAS_VOLTEX);
   var vistas = {}, lista = [];
   function agregar(cat){
     cat = String(cat || "").trim();
@@ -602,14 +758,17 @@ function categoriasCobrar(productos){
     if(vistas[clave]) return;
     vistas[clave] = true; lista.push(cat);
   }
-  CATEGORIAS_VOLTEX.forEach(agregar);
+  base.forEach(agregar);
   (productos || []).forEach(function(p){ agregar(p.cat); });
   return lista;
 }
 /* Categoría del formulario de producto: lista desplegable con las
    categorías estándar, las ya usadas en productos y opción de añadir.
    Funciones puras, probables en Node. */
-function categoriasFormulario(productos, categoriaActual){
+function categoriasFormulario(productos, categoriaActual, listaGuardada){
+  var base = Array.isArray(listaGuardada) ? normalizarCategorias(listaGuardada)
+             : (typeof DB !== "undefined" && Array.isArray(DB.categorias) ? DB.categorias
+             : CATEGORIAS_VOLTEX);
   var vistas = {}, lista = [];
   function agregar(cat){
     cat = String(cat || "").trim();
@@ -618,7 +777,7 @@ function categoriasFormulario(productos, categoriaActual){
     if(vistas[clave]) return;
     vistas[clave] = true; lista.push(cat);
   }
-  CATEGORIAS_VOLTEX.forEach(agregar);
+  base.forEach(agregar);
   (productos || []).forEach(function(p){ agregar(p.cat); });
   agregar(categoriaActual);
   lista.sort(function(a, b){ return a.localeCompare(b, "es"); });
@@ -724,6 +883,7 @@ function enfocarEscaneo(){
 function renderTodo(){
   actualizarPill();
   renderCategoriasCobrar();
+  if($("catOverlay") && $("catOverlay").classList.contains("abierto")) renderCategoriasGestion();
   if(esAdmin()){ renderInventario(); renderVentas(); renderUsuarios(); }
   renderCarrito();
 }
@@ -775,6 +935,39 @@ function renderInventario(){
         "</td></tr>";
     }).join("");
   $("productTable").innerHTML = filas || '<tr><td colspan="8" class="info">Sin productos todavía. Agrega el primero arriba o importa un CSV.</td></tr>';
+}
+
+/* ---------- Panel Categorías: añadir / eliminar (solo administrador) ---------- */
+function renderCategoriasGestion(){
+  var filas = categoriasGestion(DB.productos, categoriasActuales());
+  $("catLista").innerHTML = filas.length ? filas.map(function(f){
+    return '<div class="catFila"><div class="datos"><div class="nombre">' + esc(f.nombre) + "</div>" +
+      '<div class="info">' + (f.productos ? f.productos + " producto(s)" + (f.enLista ? "" : " · en uso") : "Sin productos") + "</div></div>" +
+      '<button class="btn rojo" type="button" data-eliminar-categoria="' + esc(f.nombre) + '">Eliminar</button></div>';
+  }).join("") : '<div class="info" style="margin:10px 0">No hay categorías. Añade la primera abajo.</div>';
+}
+function abrirCategorias(){
+  if(!esAdmin()) return;
+  $("catInfo").textContent = "";
+  $("cat-nueva").value = "";
+  renderCategoriasGestion();
+  $("catOverlay").classList.add("abierto");
+}
+function cerrarCategorias(){ $("catOverlay").classList.remove("abierto"); }
+function agregarCategoriaUI(){
+  if(!esAdmin()) return;
+  var r = agregarCategoriaALista(categoriasActuales(), $("cat-nueva").value, DB.productos);
+  if(!r.ok){ $("catInfo").textContent = r.error; $("cat-nueva").focus(); return; }
+  var nombre = r.lista[r.lista.length - 1];
+  $("cat-nueva").value = "";
+  aplicarCategorias(r.lista, "✔ Categoría «" + nombre + "» añadida.");
+}
+function eliminarCategoriaUI(nombre){
+  if(!esAdmin()) return;
+  var r = eliminarCategoriaDeLista(categoriasActuales(), nombre, DB.productos);
+  if(!r.ok){ $("catInfo").textContent = r.error; return; }
+  if(!confirm("¿Eliminar la categoría «" + nombre + "»?")) return;
+  aplicarCategorias(r.lista, "✔ Categoría «" + nombre + "» eliminada.");
 }
 
 /* ---------- Panel Promocionar producto (solo administrador) ---------- */
@@ -912,8 +1105,10 @@ function guardarProducto(){
     promesa = persistirProducto(nuevo, true);
   }
   promesa.catch(function(e){ alert("No se pudo guardar: " + e.message); });
+  asegurarCategoriasEnLista([categoria]);
   limpiarFormulario();
   renderInventario();
+  renderCategoriasCobrar();
 }
 function editarProducto(id){
   var p = productoPorId(id); if(!p) return;
@@ -951,18 +1146,23 @@ function importarCSV(texto){
     promesas.push(persistirProducto(p, true));
     importados++;
   });
+  asegurarCategoriasEnLista(DB.productos.map(function(p){ return p.cat; }));
   Promise.all(promesas).catch(function(e){ alert("Error al importar: " + e.message); });
   $("importInfo").textContent = "Importación lista: " + importados + " productos importados, " + saltados + " saltados por código duplicado.";
   renderInventario();
+  renderCategoriasCobrar();
 }
 function restaurarRespaldo(texto){
   var d;
   try{ d = JSON.parse(texto); }catch(e){ alert("Ese archivo no es un respaldo válido."); return; }
   if(!confirm("Restaurar reemplaza productos y ventas actuales por los del respaldo. ¿Continuar?")) return;
   DB.productos = d.productos || [];
-  DB.ventas = d.ventas || [];
+  DB.ventas = (d.ventas || []).filter(function(v){ return v.id !== CONFIG_CATEGORIAS_ID; });
+  if(Array.isArray(d.categorias)) DB.categorias = normalizarCategorias(d.categorias);
+  asegurarCategoriasEnLista(DB.productos.map(function(p){ return p.cat; }));
   if(modo === "local"){ guardarLocal(); }
   else{
+    persistirCategorias().catch(function(){});
     DB.productos.forEach(function(p){ fs.collection("productos").doc(p.id).set(p); });
     DB.ventas.forEach(function(v){ fs.collection("ventas").doc(v.id).set(v); });
   }
@@ -1415,10 +1615,14 @@ function iniciarNube(){
       rol = rolDetectado;
       cargarLocal(); // caché/migración: se reemplaza con lo de la nube al sincronizar
       var localProductos = DB.productos.slice(), localVentas = DB.ventas.slice();
-      DB = { productos: [], ventas: [], usuarios: [] };
+      var categoriasCache = DB.categorias;
+      DB = { productos: [], ventas: [], usuarios: [], categorias: categoriasCache };
+      nubeProductosRecibidos = false; nubeVentasRecibidas = false; nubeCategoriasRecibidas = false;
       entrarApp();
       escucharColeccion("productos", function(docs){
         DB.productos = docs;
+        nubeProductosRecibidos = true;
+        sembrarCategoriasEnNubeSiFalta();
         if(!docs.length && localProductos.length){
           $("bannerMigracion").style.display = "block";
           $("btnSubirNube").onclick = function(){
@@ -1429,7 +1633,18 @@ function iniciarNube(){
         }
         renderTodo();
       });
-      escucharColeccion("ventas", function(docs){ DB.ventas = docs; renderTodo(); });
+      escucharColeccion("ventas", function(docs){
+        var config = docs.filter(function(d){ return d.id === CONFIG_CATEGORIAS_ID; })[0];
+        DB.ventas = docs.filter(function(d){ return d.id !== CONFIG_CATEGORIAS_ID; });
+        nubeVentasRecibidas = true;
+        if(config && Array.isArray(config.categorias)){
+          nubeCategoriasRecibidas = true;
+          DB.categorias = normalizarCategorias(config.categorias);
+          guardarCacheCategorias();
+        }
+        sembrarCategoriasEnNubeSiFalta();
+        renderTodo();
+      });
       if(esAdmin()) escucharColeccion("usuarios", function(docs){ DB.usuarios = docs; renderUsuarios(); });
     };
     if(correoUsuario.toLowerCase() === OWNER_EMAIL.toLowerCase()){ entrar("admin"); return; }
@@ -1440,6 +1655,15 @@ function iniciarNube(){
       })
       .catch(function(e){ $("loginError").textContent = "Error al verificar acceso: " + e.message; });
   });
+}
+function sembrarCategoriasEnNubeSiFalta(){
+  if(modo !== "nube" || !esAdmin() || nubeCategoriasRecibidas) return;
+  if(!nubeProductosRecibidos || !nubeVentasRecibidas) return;
+  nubeCategoriasRecibidas = true; // una sola siembra
+  if(!Array.isArray(DB.categorias)) DB.categorias = sembrarCategorias(DB.productos);
+  else asegurarCategoriasEnLista(DB.productos.map(function(p){ return p.cat; }));
+  persistirCategorias().catch(function(){});
+  refrescarCategoriasUI();
 }
 function escucharColeccion(nombre, alRecibir){
   fs.collection(nombre).onSnapshot(function(snap){
@@ -1488,6 +1712,16 @@ function conectarEventos(){
   });
   poblarCategoriasFormulario("");
   $("searchInput").addEventListener("input", renderInventario);
+  /* Panel de categorías (solo administrador) */
+  $("btnCategorias").addEventListener("click", abrirCategorias);
+  $("btnCerrarCategorias").addEventListener("click", cerrarCategorias);
+  $("btnAgregarCategoria").addEventListener("click", agregarCategoriaUI);
+  $("cat-nueva").addEventListener("keydown", function(e){ if(e.key === "Enter") agregarCategoriaUI(); });
+  $("catOverlay").addEventListener("click", function(e){
+    if(e.target === this){ cerrarCategorias(); return; }
+    var btn = e.target.closest("button[data-eliminar-categoria]");
+    if(btn) eliminarCategoriaUI(btn.dataset.eliminarCategoria);
+  });
   /* Panel de promoción */
   $("promo-descuento").addEventListener("input", function(){
     var p = productoPorId(promoProductoId);
@@ -1530,7 +1764,7 @@ function conectarEventos(){
     descargar("productos-voltex.csv", productosACSV(DB.productos), "text/csv;charset=utf-8");
   });
   $("btnRespaldo").addEventListener("click", function(){
-    descargar("respaldo-voltex.json", JSON.stringify({ productos: DB.productos, ventas: DB.ventas }, null, 2), "application/json");
+    descargar("respaldo-voltex.json", JSON.stringify({ productos: DB.productos, ventas: DB.ventas, categorias: categoriasActuales() }, null, 2), "application/json");
   });
   $("btnRestaurar").addEventListener("click", function(){ $("fileRespaldo").click(); });
   $("fileRespaldo").addEventListener("change", function(){
@@ -1637,6 +1871,9 @@ if(typeof module !== "undefined" && module.exports){
     categoriasFormulario: categoriasFormulario, opcionesCategoriaFormulario: opcionesCategoriaFormulario,
     categoriaSeleccionadaFormulario: categoriaSeleccionadaFormulario,
     resolverCategoriaFormulario: resolverCategoriaFormulario,
+    normalizarCategorias: normalizarCategorias, sembrarCategorias: sembrarCategorias,
+    categoriasGestion: categoriasGestion, agregarCategoriaALista: agregarCategoriaALista,
+    eliminarCategoriaDeLista: eliminarCategoriaDeLista, conteoPorCategoria: conteoPorCategoria,
                      precioLista: precioLista, listaDeLinea: listaDeLinea, LISTA_PORCENTAJE: LISTA_PORCENTAJE,
                      parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt,
                      precioPromocional: precioPromocional, mensajePromocion: mensajePromocion, totalesVenta: totalesVenta };
