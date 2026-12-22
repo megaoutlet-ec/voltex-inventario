@@ -44,6 +44,9 @@
   label{font-size:12px;color:var(--gris);font-weight:bold;text-transform:uppercase;letter-spacing:.4px}
   input,select{background:#060b16;border:1px solid var(--borde);color:#fff;border-radius:8px;padding:10px 12px;font-size:16px}
   input:focus,select:focus{outline:2px solid var(--azul);border-color:var(--azul)}
+  .campo-categoria{flex:1 1 200px;min-width:0;max-width:100%}
+  #p-cat,#p-cat-nueva{width:100%;min-height:48px;max-width:100%}
+  #p-cat-nueva{margin-top:6px}
   button.btn{background:linear-gradient(180deg,#0d6fd1,#0858a8);color:#fff;border:1px solid var(--azul2);border-radius:9px;padding:11px 18px;font-size:15px;font-weight:bold;cursor:pointer}
   button.btn:hover{filter:brightness(1.15)}
   button.btn.rojo{background:linear-gradient(180deg,#c40d18,#8f0811);border-color:#ff5560}
@@ -185,7 +188,10 @@
       <div class="fila">
         <div class="campo"><label>Código</label><input id="p-code" size="16" placeholder="Escanea o escribe"></div>
         <div class="campo"><label>Descripción</label><input id="p-name" size="30"></div>
-        <div class="campo"><label>Categoría</label><input id="p-cat" size="18"></div>
+        <div class="campo campo-categoria"><label for="p-cat">Categoría</label>
+          <select id="p-cat" aria-label="Categoría del producto"></select>
+          <input id="p-cat-nueva" class="oculto" placeholder="Escribe la nueva categoría" aria-label="Nueva categoría">
+        </div>
         <div class="campo"><label>Precio costo $</label><input id="p-cost" size="10" inputmode="decimal" placeholder="0,00"></div>
         <div class="campo"><label>Precio con descuento $</label><input id="p-price" size="10" inputmode="decimal" placeholder="0,00"></div>
         <div class="campo"><label>Existencia</label><input id="p-stock" size="8" inputmode="numeric" value="0"></div>
@@ -194,7 +200,7 @@
         <button class="btn gris oculto" id="btnCancelarEdicion">Cancelar</button>
       </div>
       <div id="factorInfo"></div>
-      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$3 ×2,0 · $3–5 ×1,8 · $5–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). El precio de lista se muestra 10% más alto; el descuento NO es automático: al cobrar solo se aplica si presionas «🏷️ Aplicar descuento», y ahí queda el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
+      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$5 ×2,0 · $5–10 ×1,8 · $10–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). El precio de lista se muestra 10% más alto; el descuento NO es automático: al cobrar solo se aplica si presionas «🏷️ Aplicar descuento», y ahí queda el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
 
       <div class="fila" style="margin-top:16px">
         <div class="campo" style="flex:1;min-width:220px"><label>Buscar</label><input id="searchInput" placeholder="Código, descripción o categoría…"></div>
@@ -344,12 +350,12 @@ var NEXTSALE_KEY = "voltex_next_sale";
 
 /* ---------- Regla de precios VOLTEX (confirmada por Mateo) ----------
    Costo con IVA incluido; instalación aparte; precios agresivos.
-   ≤$3 ×2,0 · >3–5 ×1,8 · >5–20 ×1,5 · >20–50 ×1,35 · >50–100 ×1,25 · >100 ×1,18
+   ≤$5 ×2,0 · >5–10 ×1,8 · >10–20 ×1,5 · >20–50 ×1,35 · >50–100 ×1,25 · >100 ×1,18
    Redondeo comercial a ,99 o ,50 (hacia abajo, nunca bajo el costo). */
 function factorPorCosto(costo){
   if(!(costo > 0)) return 0;
-  if(costo <= 3)  return 2.0;
-  if(costo <= 5)  return 1.8;
+  if(costo <= 5)  return 2.0;
+  if(costo <= 10) return 1.8;
   if(costo <= 20) return 1.5;
   if(costo <= 50) return 1.35;
   if(costo <= 100) return 1.25;
@@ -534,7 +540,8 @@ var precioManual = false;
 var sincronizado = false;
 var cobrarModo = "descripcion";   // "descripcion" | "codigo" | "categoria"
 var cobrarCategoria = "";
-var CATEGORIAS_VOLTEX = ["Iluminación LED", "Seguridad", "Multimedia", "Audio", "Tapicería", "Polarizado"];
+var CATEGORIAS_VOLTEX = ["Iluminación LED", "Seguridad", "Multimedia", "Audio", "Tapicería", "Polarizado", "Autolujos", "Electromecánica"];
+var CATEGORIA_NUEVA_VALOR = "__VOLTEX_NUEVA_CATEGORIA__";
 
 function configEsReal(){
   return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf("CAMBIAR") < 0
@@ -598,6 +605,47 @@ function categoriasCobrar(productos){
   CATEGORIAS_VOLTEX.forEach(agregar);
   (productos || []).forEach(function(p){ agregar(p.cat); });
   return lista;
+}
+/* Categoría del formulario de producto: lista desplegable con las
+   categorías estándar, las ya usadas en productos y opción de añadir.
+   Funciones puras, probables en Node. */
+function categoriasFormulario(productos, categoriaActual){
+  var vistas = {}, lista = [];
+  function agregar(cat){
+    cat = String(cat || "").trim();
+    if(!cat || cat === CATEGORIA_NUEVA_VALOR) return;
+    var clave = sinTildes(cat);
+    if(vistas[clave]) return;
+    vistas[clave] = true; lista.push(cat);
+  }
+  CATEGORIAS_VOLTEX.forEach(agregar);
+  (productos || []).forEach(function(p){ agregar(p.cat); });
+  agregar(categoriaActual);
+  lista.sort(function(a, b){ return a.localeCompare(b, "es"); });
+  return lista;
+}
+function opcionesCategoriaFormulario(productos, categoriaActual){
+  var opciones = [{ value: "", label: "Selecciona una categoría" }];
+  categoriasFormulario(productos, categoriaActual).forEach(function(cat){
+    opciones.push({ value: cat, label: cat });
+  });
+  opciones.push({ value: CATEGORIA_NUEVA_VALOR, label: "➕ Añadir nueva categoría…" });
+  return opciones;
+}
+function categoriaSeleccionadaFormulario(productos, categoriaActual){
+  var actual = String(categoriaActual || "").trim();
+  if(!actual) return "";
+  if(actual === CATEGORIA_NUEVA_VALOR) return CATEGORIA_NUEVA_VALOR;
+  var encontrada = categoriasFormulario(productos, actual).filter(function(cat){
+    return sinTildes(cat) === sinTildes(actual);
+  })[0];
+  return encontrada || actual;
+}
+function resolverCategoriaFormulario(seleccion, categoriaNueva){
+  var valor = seleccion === CATEGORIA_NUEVA_VALOR
+    ? String(categoriaNueva || "").trim()
+    : String(seleccion || "").trim();
+  return valor || null;
 }
 function buscarProductosCobrar(productos, modoBusqueda, texto, categoria){
   var q = sinTildes(texto), res = [];
@@ -683,7 +731,23 @@ function renderTodo(){
 /* ============================================================
    Inventario
    ============================================================ */
+function poblarCategoriasFormulario(categoriaPreferida){
+  var select = $("p-cat"), nueva = $("p-cat-nueva");
+  if(!select || !nueva) return;
+  var preferida = categoriaPreferida === undefined ? select.value : categoriaPreferida;
+  var seleccionada = categoriaSeleccionadaFormulario(DB.productos, preferida);
+  select.innerHTML = "";
+  opcionesCategoriaFormulario(DB.productos, seleccionada).forEach(function(opcion){
+    var el = document.createElement("option");
+    el.value = opcion.value;
+    el.textContent = opcion.label;
+    select.appendChild(el);
+  });
+  select.value = seleccionada;
+  nueva.classList.toggle("oculto", select.value !== CATEGORIA_NUEVA_VALOR);
+}
 function renderInventario(){
+  poblarCategoriasFormulario();
   var q = sinTildes($("searchInput").value);
   var valor = 0, unidades = 0, bajos = 0;
   DB.productos.forEach(function(p){
@@ -808,7 +872,9 @@ function aplicarReglaPrecio(){
 }
 function limpiarFormulario(){
   editandoId = null; precioManual = false;
-  ["p-code","p-name","p-cat","p-cost","p-price"].forEach(function(id){ $(id).value = ""; });
+  ["p-code","p-name","p-cost","p-price"].forEach(function(id){ $(id).value = ""; });
+  $("p-cat-nueva").value = "";
+  poblarCategoriasFormulario("");
   $("p-stock").value = "0"; $("p-min").value = "1";
   $("formTitulo").textContent = "Agregar producto";
   $("btnCancelarEdicion").classList.add("oculto");
@@ -817,11 +883,19 @@ function limpiarFormulario(){
 function guardarProducto(){
   var code = $("p-code").value.trim(), name = $("p-name").value.trim();
   if(!name){ alert("Escribe la descripción del producto."); return; }
+  var categoria = resolverCategoriaFormulario($("p-cat").value, $("p-cat-nueva").value);
+  if(!categoria){
+    alert($("p-cat").value === CATEGORIA_NUEVA_VALOR
+      ? "Escribe el nombre de la nueva categoría."
+      : "Selecciona una categoría para el producto.");
+    ($("p-cat").value === CATEGORIA_NUEVA_VALOR ? $("p-cat-nueva") : $("p-cat")).focus();
+    return;
+  }
   var costo = parseMoney($("p-cost").value);
   var precio = parseMoney($("p-price").value);
   if(!(precio > 0)) precio = precioVentaSegunRegla(costo);
   var datos = {
-    code: code, name: name, cat: $("p-cat").value.trim(),
+    code: code, name: name, cat: categoria,
     cost: costo, price: precio,
     stock: Math.round(parseMoney($("p-stock").value)),
     min: Math.round(parseMoney($("p-min").value))
@@ -844,7 +918,9 @@ function guardarProducto(){
 function editarProducto(id){
   var p = productoPorId(id); if(!p) return;
   editandoId = id; precioManual = false;
-  $("p-code").value = p.code || ""; $("p-name").value = p.name || ""; $("p-cat").value = p.cat || "";
+  $("p-code").value = p.code || ""; $("p-name").value = p.name || "";
+  $("p-cat-nueva").value = "";
+  poblarCategoriasFormulario(p.cat || "");
   $("p-cost").value = numCSV(p.cost); $("p-price").value = numCSV(p.price);
   $("p-stock").value = p.stock; $("p-min").value = p.min;
   $("formTitulo").textContent = "Editar producto";
@@ -1405,6 +1481,12 @@ function conectarEventos(){
 
   $("btnGuardarProducto").addEventListener("click", guardarProducto);
   $("btnCancelarEdicion").addEventListener("click", limpiarFormulario);
+  $("p-cat").addEventListener("change", function(){
+    var esNueva = this.value === CATEGORIA_NUEVA_VALOR;
+    $("p-cat-nueva").classList.toggle("oculto", !esNueva);
+    if(esNueva) $("p-cat-nueva").focus();
+  });
+  poblarCategoriasFormulario("");
   $("searchInput").addEventListener("input", renderInventario);
   /* Panel de promoción */
   $("promo-descuento").addEventListener("input", function(){
@@ -1551,6 +1633,10 @@ if(typeof document !== "undefined") init();
 if(typeof module !== "undefined" && module.exports){
   module.exports = { factorPorCosto: factorPorCosto, precioVentaSegunRegla: precioVentaSegunRegla,
     buscarProductosCobrar: buscarProductosCobrar, categoriasCobrar: categoriasCobrar,
+    CATEGORIAS_VOLTEX: CATEGORIAS_VOLTEX, CATEGORIA_NUEVA_VALOR: CATEGORIA_NUEVA_VALOR,
+    categoriasFormulario: categoriasFormulario, opcionesCategoriaFormulario: opcionesCategoriaFormulario,
+    categoriaSeleccionadaFormulario: categoriaSeleccionadaFormulario,
+    resolverCategoriaFormulario: resolverCategoriaFormulario,
                      precioLista: precioLista, listaDeLinea: listaDeLinea, LISTA_PORCENTAJE: LISTA_PORCENTAJE,
                      parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt,
                      precioPromocional: precioPromocional, mensajePromocion: mensajePromocion, totalesVenta: totalesVenta };
