@@ -215,7 +215,7 @@
         <button class="btn gris oculto" id="btnCancelarEdicion">Cancelar</button>
       </div>
       <div id="factorInfo"></div>
-      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$5 ×2,0 · $5–10 ×1,8 · $10–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50). El precio de lista se muestra 10% más alto; el descuento NO es automático: al cobrar solo se aplica si presionas «🏷️ Aplicar descuento», y ahí queda el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
+      <p class="info">Regla VOLTEX: al escribir el costo, el precio con descuento se calcula solo (≤$5 ×2,0 · $5–10 ×1,8 · $10–20 ×1,5 · $20–50 ×1,35 · $50–100 ×1,25 · &gt;$100 ×1,18, redondeado a ,99 o ,50; el precio nunca baja al subir el costo). El precio de lista se muestra 10% más alto; el descuento NO es automático: al cobrar solo se aplica si presionas «🏷️ Aplicar descuento», y ahí queda el precio de la regla. Puedes cambiar el precio a mano; <button class="btn mini gris" id="btnRecalcular" type="button">↻ Recalcular</button> vuelve a la regla. Instalación se cobra aparte, sin descuento.</p>
 
       <div class="fila" style="margin-top:16px">
         <div class="campo" style="flex:1;min-width:220px"><label>Buscar</label><input id="searchInput" placeholder="Código, descripción o categoría…"></div>
@@ -381,7 +381,9 @@ var NEXTSALE_KEY = "voltex_next_sale";
 /* ---------- Regla de precios VOLTEX (confirmada por Mateo) ----------
    Costo con IVA incluido; instalación aparte; precios agresivos.
    ≤$5 ×2,0 · >5–10 ×1,8 · >10–20 ×1,5 · >20–50 ×1,35 · >50–100 ×1,25 · >100 ×1,18
-   Redondeo comercial a ,99 o ,50 (hacia abajo, nunca bajo el costo). */
+   Redondeo comercial a ,99 o ,50 (hacia abajo, nunca bajo el costo).
+   El precio nunca baja al subir el costo: al pasar de tramo se mantiene
+   como mínimo el precio alcanzado en el borde anterior (5/10/20/50/100). */
 function factorPorCosto(costo){
   if(!(costo > 0)) return 0;
   if(costo <= 5)  return 2.0;
@@ -407,10 +409,19 @@ function redondeoComercial(bruto, costo){
   }
   return Math.round(mejor * 100) / 100;
 }
-function precioVentaSegunRegla(costo){
+function precioBrutoSegunTramo(costo){
   var f = factorPorCosto(costo);
   if(!f) return 0;
   return redondeoComercial(costo * f, costo);
+}
+function precioVentaSegunRegla(costo){
+  var precio = precioBrutoSegunTramo(costo);
+  if(!precio) return 0;
+  // Nunca baja al subir el costo: piso = precio en cada borde de tramo menor.
+  [5, 10, 20, 50, 100].forEach(function(borde){
+    if(costo > borde) precio = Math.max(precio, precioBrutoSegunTramo(borde));
+  });
+  return Math.round(precio * 100) / 100;
 }
 
 /* Precio de LISTA: el precio acordado (regla VOLTEX) se muestra subido
