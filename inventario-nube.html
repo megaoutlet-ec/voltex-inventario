@@ -1757,24 +1757,42 @@ function copiarTexto(texto, infoId, mensajeOk, areaId){
 
 /* ============================================================
    Cotizar (administrador y vendedor; nunca muestra costos).
-   No descuenta stock ni crea ventas. Total con precios con descuento.
+   No descuenta stock ni crea ventas. Ítems a precio lista y, al final,
+   subtotal / descuento / total, igual que el voucher.
    ============================================================ */
 function totalCotizacion(items){
   return Math.round((items || []).reduce(function(s, it){ return s + it.price * it.qty; }, 0) * 100) / 100;
 }
+/* Resumen tipo voucher: ítems a precio lista (servicios a su precio, sin
+   descuento), descuento solo de productos y total con descuento. */
+function resumenCotizacion(items){
+  var subtotal = 0, total = 0;
+  (items || []).forEach(function(it){
+    var lista = it.pid ? precioLista(it.price) : it.price;
+    subtotal += lista * it.qty;
+    total += it.price * it.qty;
+  });
+  subtotal = Math.round(subtotal * 100) / 100;
+  total = Math.round(total * 100) / 100;
+  return { subtotal: subtotal, descuento: Math.round((subtotal - total) * 100) / 100, total: total };
+}
 function textoCotizacion(items, clienteNombre){
   var lineas = ["🧾 *COTIZACIÓN VOLTEX Tecnología Automotriz*",
-                "Tu vehículo en las mejores manos 🚗⚡"];
+                "Tu vehículo en las mejores manos 🚗"];
   if(clienteNombre) lineas.push("Cliente: " + clienteNombre);
   lineas.push("");
   var hayServicio = false;
   (items || []).forEach(function(it){
     if(!it.pid) hayServicio = true;
-    lineas.push("• " + it.qty + " x " + it.name + " — " + fmt(it.price) + " c/u = " + fmt(it.price * it.qty) +
-      (it.pid ? " (precio lista " + fmt(precioLista(it.price)) + ")" : ""));
+    var lista = it.pid ? precioLista(it.price) : it.price;
+    lineas.push("- " + it.qty + " x " + it.name + " - " +
+      (it.qty > 1 ? fmt(lista) + " c/u = " + fmt(lista * it.qty) : fmt(lista * it.qty)));
   });
+  var r = resumenCotizacion(items);
   lineas.push("");
-  lineas.push("*TOTAL: " + fmt(totalCotizacion(items)) + "* (precios con descuento aplicado)");
+  lineas.push("Subtotal: " + fmt(r.subtotal));
+  if(r.descuento > 0) lineas.push("Descuento: -" + fmt(r.descuento));
+  lineas.push("*TOTAL: " + fmt(r.total) + "*");
   if(!hayServicio) lineas.push("Instalación se cotiza según vehículo.");
   lineas.push("Promociones y precios sujetos a disponibilidad; confirma tu cotización por este medio.");
   lineas.push("📍 Av. Marco Subía y calle Tungurahua, Latacunga, Cotopaxi.");
@@ -1855,14 +1873,18 @@ function renderCotizacion(){
       "<td><span class='condesc'>" + fmt(it.price) + "</span></td>" +
       '<td><button class="btn mini gris" data-cot="menos" data-i="' + i + '">−</button> ' + it.qty +
       ' <button class="btn mini gris" data-cot="mas" data-i="' + i + '">+</button></td>' +
-      "<td><b>" + fmt(it.price * it.qty) + "</b></td>" +
+      "<td><b>" + fmt((it.pid ? precioLista(it.price) : it.price) * it.qty) + "</b></td>" +
       '<td><button class="btn mini rojo" data-cot="quitar" data-i="' + i + '">Quitar</button></td></tr>';
   }).join("") : '<tr><td colspan="6" class="info">Cotización vacía. Busca un producto y toca Agregar.</td></tr>';
-  $("cotResumen").innerHTML = cotizacion.length
-    ? "<b>Total cotización (con descuento): " + fmt(totalCotizacion(cotizacion)) + "</b>" +
+  if(cotizacion.length){
+    var r = resumenCotizacion(cotizacion);
+    $("cotResumen").innerHTML =
+      "Subtotal: " + fmt(r.subtotal) + "<br>" +
+      (r.descuento > 0 ? "<span class='condesc'>Descuento: -" + fmt(r.descuento) + "</span><br>" : "") +
+      "<b>TOTAL: " + fmt(r.total) + "</b>" +
       (cotizacion.some(function(it){ return !it.pid; }) ? "" :
-       '<br><span class="info">Instalación se cotiza según vehículo.</span>')
-    : "";
+       '<br><span class="info">Instalación se cotiza según vehículo.</span>');
+  }else $("cotResumen").innerHTML = "";
 }
 function cotizacionActualTexto(){
   if(!cotizacion.length){ $("cotAccionInfo").textContent = "⚠ Agrega al menos un producto o servicio a la cotización."; return ""; }
@@ -2369,7 +2391,7 @@ if(typeof module !== "undefined" && module.exports){
                      precioPromocional: precioPromocional, mensajePromocion: mensajePromocion, totalesVenta: totalesVenta,
                      validarDatosFactura: validarDatosFactura, clienteTicketHTML: clienteTicketHTML, ticketHTML: ticketHTML,
                      clientesDesdeVentas: clientesDesdeVentas, clientesACSV: clientesACSV, telefonosClientes: telefonosClientes,
-                     textoCotizacion: textoCotizacion, totalCotizacion: totalCotizacion, telefonoWhatsApp: telefonoWhatsApp };
+                     textoCotizacion: textoCotizacion, totalCotizacion: totalCotizacion, resumenCotizacion: resumenCotizacion, telefonoWhatsApp: telefonoWhatsApp };
 }
 </script>
 <script>
