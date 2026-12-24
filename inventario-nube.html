@@ -204,7 +204,9 @@
   <nav id="tabs">
     <button data-tab="inventario" id="tabBtn-inventario">📦 Inventario</button>
     <button data-tab="cobrar" id="tabBtn-cobrar">🛒 Cobrar</button>
+    <button data-tab="cotizar" id="tabBtn-cotizar">🧾 Cotizar</button>
     <button data-tab="ventas" id="tabBtn-ventas">🧾 Ventas</button>
+    <button data-tab="clientes" id="tabBtn-clientes">👥 Clientes</button>
     <button data-tab="usuarios" id="tabBtn-usuarios">👥 Usuarios</button>
   </nav>
 
@@ -289,6 +291,50 @@
       </table></div>
     </section>
 
+
+    <!-- COTIZAR -->
+    <section class="tab" id="tab-cotizar">
+      <h2>Cotizar</h2>
+      <p class="info">Arma la cotización y cópiala o envíala por WhatsApp. Cotizar no descuenta stock ni crea una venta.</p>
+      <div class="fila">
+        <div class="campo" style="flex:1;min-width:200px"><label>Nombre del cliente (opcional)</label><input id="cot-cliente" placeholder="Ej. Juan Pérez"></div>
+        <div class="campo" style="flex:1;min-width:200px"><label>Teléfono / WhatsApp (opcional)</label><input id="cot-telefono" inputmode="tel" autocomplete="tel" placeholder="Ej. 099 123 4567"></div>
+      </div>
+      <div id="cotizarBuscador" style="margin-top:16px">
+        <h3>Buscar producto para cotizar</h3>
+        <div class="modos" id="cotizarModos">
+          <button type="button" data-modo-cot="descripcion" class="activa">Por descripción</button>
+          <button type="button" data-modo-cot="codigo">Por código</button>
+          <button type="button" data-modo-cot="categoria">Por categoría</button>
+        </div>
+        <div id="cotizarCategorias" class="chips oculto"></div>
+        <div class="buscarFila">
+          <input id="cotInput" placeholder="Escribe la descripción…" autocomplete="off" enterkeyhint="search">
+          <button class="btn" id="btnBuscarCotizar" type="button">🔍 Buscar</button>
+        </div>
+        <div class="info" id="cotInfo" style="text-align:center;margin-top:6px"></div>
+      </div>
+      <div id="cotizarResultados"></div>
+      <h3>Servicio / instalación (opcional)</h3>
+      <div class="fila">
+        <div class="campo"><label>Descripción</label><input id="cot-svc-name" size="30" placeholder="Ej. Instalación de alarma"></div>
+        <div class="campo"><label>Precio $</label><input id="cot-svc-price" size="10" inputmode="decimal" placeholder="0,00"></div>
+        <button class="btn gris" id="btnAddServicioCot" type="button">Agregar servicio</button>
+      </div>
+      <div class="tablaScroll"><table>
+        <thead><tr><th>Producto / servicio</th><th>Precio lista</th><th>Con descuento</th><th>Cantidad</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="cotTable"></tbody>
+      </table></div>
+      <div id="cotResumen" style="margin-top:12px"></div>
+      <div class="fila" style="margin-top:12px">
+        <button class="btn verde" id="btnCopiarCotizacion" type="button">📋 Copiar cotización</button>
+        <button class="btn" id="btnWhatsAppCotizacion" type="button">💬 Enviar por WhatsApp</button>
+        <button class="btn gris" id="btnLimpiarCotizacion" type="button">Limpiar</button>
+      </div>
+      <div class="info" id="cotAccionInfo" style="margin-top:8px"></div>
+      <textarea id="cotTexto" class="oculto" readonly style="width:100%;min-height:180px;margin-top:10px"></textarea>
+    </section>
+
     <!-- VENTAS -->
     <section class="tab" id="tab-ventas">
       <h2>Ventas</h2>
@@ -296,6 +342,24 @@
         <thead><tr><th>N.º</th><th>Fecha</th><th>Detalle</th><th>Pago</th><th>Total</th><th></th></tr></thead>
         <tbody id="salesTable"></tbody>
       </table>
+    </section>
+
+
+    <!-- CLIENTES (solo administrador) -->
+    <section class="tab" id="tab-clientes">
+      <h2>👥 Clientes</h2>
+      <p class="info">Base de datos para promociones y recomendaciones. Se llena sola con las ventas con factura: cada cliente queda guardado con sus datos, compras y total.</p>
+      <div class="fila">
+        <div class="campo" style="flex:1;min-width:220px"><label>Buscar cliente</label><input id="clientesBuscar" placeholder="Nombre, cédula, teléfono o correo…"></div>
+        <button class="btn verde" id="btnExportarClientes" type="button">⬇ Exportar CSV</button>
+        <button class="btn" id="btnCopiarTelefonos" type="button">📋 Copiar teléfonos</button>
+      </div>
+      <div class="info" id="clientesInfo" style="margin-top:8px"></div>
+      <div class="tablaScroll"><table>
+        <thead><tr><th>Nombres</th><th>Cédula</th><th>Teléfono</th><th>Dirección</th><th>Correo</th><th>Compras</th><th>Total comprado</th><th>Última compra</th></tr></thead>
+        <tbody id="clientesTable"></tbody>
+      </table></div>
+      <textarea id="clientesTexto" class="oculto" readonly style="width:100%;min-height:100px;margin-top:10px"></textarea>
     </section>
 
     <!-- USUARIOS -->
@@ -375,6 +439,7 @@
     <div id="facturaCampos" class="oculto">
       <div class="campo"><label for="factura-nombres">Nombres</label><input id="factura-nombres" autocomplete="name" placeholder="Nombres y apellidos"></div>
       <div class="campo"><label for="factura-cedula">Número de cédula</label><input id="factura-cedula" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="10 dígitos"></div>
+      <div class="campo"><label for="factura-telefono">Número de teléfono</label><input id="factura-telefono" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="Ej. 099 123 4567"></div>
       <div class="campo"><label for="factura-direccion">Dirección</label><input id="factura-direccion" autocomplete="street-address" placeholder="Dirección del cliente"></div>
       <div class="campo"><label for="factura-correo">Correo electrónico</label><input id="factura-correo" type="email" inputmode="email" autocomplete="email" placeholder="cliente@correo.com"></div>
     </div>
@@ -612,6 +677,8 @@ var rol = "admin";            // "admin" | "vendedor"
 var correoUsuario = "";
 var fs = null, auth = null;   // Firestore / Auth cuando hay nube
 var carrito = [];             // {pid|null, name, code, price, qty}
+var cotizacion = [];          // {pid|null, name, code, price, qty} — no toca stock ni ventas
+var cotizarModo = "descripcion", cotizarCategoria = "";
 var descuentoAplicado = false; // el descuento NO es automático: solo al presionar el botón
 var editandoId = null;
 var precioManual = false;
@@ -774,6 +841,7 @@ function persistirCategorias(){
 function refrescarCategoriasUI(){
   poblarCategoriasFormulario();
   renderCategoriasCobrar();
+  renderCategoriasCotizar();
   if($("catOverlay") && $("catOverlay").classList.contains("abierto")) renderCategoriasGestion();
 }
 function aplicarCategorias(nuevaLista, avisoOk){
@@ -901,7 +969,8 @@ function actualizarPill(){
   }
 }
 function mostrarTab(nombre){
-  ["inventario","cobrar","ventas","usuarios"].forEach(function(t){
+  if(!esAdmin() && ["inventario","ventas","clientes","usuarios"].indexOf(nombre) >= 0) nombre = "cobrar";
+  ["inventario","cobrar","cotizar","ventas","clientes","usuarios"].forEach(function(t){
     $("tab-" + t).classList.toggle("activa", t === nombre);
     $("tabBtn-" + t).classList.toggle("activa", t === nombre);
   });
@@ -911,6 +980,7 @@ function aplicarRol(){
   $("tabBtn-inventario").classList.toggle("oculto", !esAdmin());
   $("tabBtn-ventas").classList.toggle("oculto", !esAdmin());
   $("tabBtn-usuarios").classList.toggle("oculto", !esAdmin());
+  $("tabBtn-clientes").classList.toggle("oculto", !esAdmin());
   /* El buscador de Cobrar lo usa también el vendedor; no muestra costos. */
   mostrarTab(esAdmin() ? "inventario" : "cobrar");
   actualizarPill();
@@ -932,8 +1002,10 @@ function renderTodo(){
   actualizarPill();
   renderCategoriasCobrar();
   if($("catOverlay") && $("catOverlay").classList.contains("abierto")) renderCategoriasGestion();
-  if(esAdmin()){ renderInventario(); renderVentas(); renderUsuarios(); }
+  if(esAdmin()){ renderInventario(); renderVentas(); renderClientes(); renderUsuarios(); }
   renderCarrito();
+  renderCategoriasCotizar();
+  renderCotizacion();
 }
 
 /* ============================================================
@@ -1467,13 +1539,17 @@ function validarDatosFactura(datos){
   datos = datos || {};
   var nombres = String(datos.nombres || "").trim();
   var cedula = String(datos.cedula || "").replace(/[\s-]/g, "");
+  var telefono = String(datos.telefono || "").replace(/[\s\-()]/g, "");
+  if(/^\+593\d{9}$/.test(telefono)) telefono = "0" + telefono.slice(4);
+  else if(/^593\d{9}$/.test(telefono)) telefono = "0" + telefono.slice(3);
   var direccion = String(datos.direccion || "").trim();
   var correo = String(datos.correo || "").trim();
   if(!nombres) return { ok: false, campo: "factura-nombres", mensaje: "Escribe los nombres del cliente." };
   if(!/^\d{10}$/.test(cedula)) return { ok: false, campo: "factura-cedula", mensaje: "La cédula debe tener 10 dígitos." };
+  if(!/^\d{9,10}$/.test(telefono)) return { ok: false, campo: "factura-telefono", mensaje: "El teléfono debe tener 9 o 10 dígitos." };
   if(!direccion) return { ok: false, campo: "factura-direccion", mensaje: "Escribe la dirección del cliente." };
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return { ok: false, campo: "factura-correo", mensaje: "Escribe un correo electrónico válido." };
-  return { ok: true, cliente: { tipo: "factura", nombres: nombres, cedula: cedula, direccion: direccion, correo: correo } };
+  return { ok: true, cliente: { tipo: "factura", nombres: nombres, cedula: cedula, telefono: telefono, direccion: direccion, correo: correo } };
 }
 function construirVenta(cliente, metodoPago){
   var venta = {
@@ -1524,7 +1600,7 @@ function completarCobro(cliente){
   persistirVenta(venta).catch(function(e){ alert("La venta se registró en pantalla pero no se pudo guardar: " + e.message); });
   carrito = [];
   descuentoAplicado = false;
-  ["factura-nombres", "factura-cedula", "factura-direccion", "factura-correo"].forEach(function(id){ $(id).value = ""; });
+  ["factura-nombres", "factura-cedula", "factura-telefono", "factura-direccion", "factura-correo"].forEach(function(id){ $(id).value = ""; });
   renderTodo();
   imprimirVoucher(venta);
   cobroEnCurso = false;
@@ -1597,6 +1673,203 @@ if(typeof document !== "undefined") document.addEventListener("keydown", functio
 });
 
 /* ============================================================
+   Clientes (solo administrador): base para promociones.
+   Se construye de las ventas con factura; dedupe por cédula,
+   los datos más recientes mandan. Funciones puras, probables en Node.
+   ============================================================ */
+function clientesDesdeVentas(ventas){
+  var porCedula = {}, orden = [];
+  (ventas || []).slice()
+    .filter(function(v){ return v && !v.voided && v.cliente && v.cliente.tipo === "factura" && v.cliente.cedula; })
+    .sort(function(a, b){ return String(a.date).localeCompare(String(b.date)); })
+    .forEach(function(v){
+      var c = v.cliente, cedula = String(c.cedula).replace(/[\s-]/g, "");
+      if(!porCedula[cedula]){
+        porCedula[cedula] = { nombres: "", cedula: cedula, telefono: "", direccion: "", correo: "",
+                              compras: 0, total: 0, ultimaCompra: "" };
+        orden.push(cedula);
+      }
+      var cli = porCedula[cedula];
+      cli.nombres = c.nombres || cli.nombres;
+      cli.telefono = c.telefono || cli.telefono;
+      cli.direccion = c.direccion || cli.direccion;
+      cli.correo = c.correo || cli.correo;
+      cli.compras++;
+      cli.total = Math.round((cli.total + (Number(v.total) || 0)) * 100) / 100;
+      cli.ultimaCompra = v.date || cli.ultimaCompra;
+    });
+  return orden.map(function(cedula){ return porCedula[cedula]; })
+    .sort(function(a, b){ return String(a.nombres).localeCompare(String(b.nombres), "es"); });
+}
+function campoCSV(valor){
+  valor = String(valor == null ? "" : valor);
+  return /[";\n]/.test(valor) ? '"' + valor.replace(/"/g, '""') + '"' : valor;
+}
+function clientesACSV(clientes){
+  var filas = ["Nombres;Cédula;Teléfono;Dirección;Correo;Compras;Total;Última compra"];
+  (clientes || []).forEach(function(c){
+    filas.push([c.nombres, c.cedula, c.telefono, c.direccion, c.correo, c.compras,
+                numCSV(c.total), c.ultimaCompra ? String(c.ultimaCompra).slice(0, 10) : ""]
+               .map(campoCSV).join(";"));
+  });
+  return "\uFEFF" + filas.join("\r\n");
+}
+function telefonosClientes(clientes){
+  var vistos = {}, lista = [];
+  (clientes || []).forEach(function(c){
+    var tel = String(c.telefono || "").replace(/[\s\-()]/g, "");
+    if(tel && !vistos[tel]){ vistos[tel] = true; lista.push(tel); }
+  });
+  return lista.join(", ");
+}
+function clientesFiltrados(){
+  var q = sinTildes($("clientesBuscar").value);
+  return clientesDesdeVentas(DB.ventas).filter(function(c){
+    return !q || sinTildes(c.nombres + " " + c.cedula + " " + c.telefono + " " + c.correo).indexOf(q) >= 0;
+  });
+}
+function renderClientes(){
+  if(!esAdmin() || !$("clientesTable")) return;
+  var clientes = clientesFiltrados();
+  $("clientesInfo").textContent = clientes.length
+    ? clientes.length + (clientes.length === 1 ? " cliente en la base." : " clientes en la base.")
+    : "Todavía no hay clientes: la base se llena sola con las ventas con factura.";
+  $("clientesTable").innerHTML = clientes.length ? clientes.map(function(c){
+    return "<tr><td>" + esc(c.nombres) + "</td><td>" + esc(c.cedula) + "</td><td>" + esc(c.telefono || "—") +
+      "</td><td>" + esc(c.direccion) + "</td><td>" + esc(c.correo) + "</td><td>" + c.compras +
+      "</td><td><b>" + fmt(c.total) + "</b></td><td>" +
+      (c.ultimaCompra ? new Date(c.ultimaCompra).toLocaleDateString("es-EC") : "—") + "</td></tr>";
+  }).join("") : '<tr><td colspan="8" class="info">Sin clientes todavía. Cobra una venta con «Factura con datos» y aparecerá aquí.</td></tr>';
+}
+function copiarTexto(texto, infoId, mensajeOk, areaId){
+  function listo(){ $(infoId).textContent = mensajeOk; }
+  function fallo(){
+    var area = $(areaId);
+    area.value = texto; area.classList.remove("oculto");
+    area.focus(); area.select();
+    try{ if(document.execCommand("copy")){ listo(); return; } }catch(e){}
+    $(infoId).textContent = "Copia el texto de la casilla de abajo.";
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(texto).then(listo).catch(fallo);
+  }else fallo();
+}
+
+/* ============================================================
+   Cotizar (administrador y vendedor; nunca muestra costos).
+   No descuenta stock ni crea ventas. Total con precios con descuento.
+   ============================================================ */
+function totalCotizacion(items){
+  return Math.round((items || []).reduce(function(s, it){ return s + it.price * it.qty; }, 0) * 100) / 100;
+}
+function textoCotizacion(items, clienteNombre){
+  var lineas = ["🧾 *COTIZACIÓN VOLTEX Tecnología Automotriz*",
+                "Tu vehículo en las mejores manos 🚗⚡"];
+  if(clienteNombre) lineas.push("Cliente: " + clienteNombre);
+  lineas.push("");
+  var hayServicio = false;
+  (items || []).forEach(function(it){
+    if(!it.pid) hayServicio = true;
+    lineas.push("• " + it.qty + " x " + it.name + " — " + fmt(it.price) + " c/u = " + fmt(it.price * it.qty) +
+      (it.pid ? " (precio lista " + fmt(precioLista(it.price)) + ")" : ""));
+  });
+  lineas.push("");
+  lineas.push("*TOTAL: " + fmt(totalCotizacion(items)) + "* (precios con descuento aplicado)");
+  if(!hayServicio) lineas.push("Instalación se cotiza según vehículo.");
+  lineas.push("Promociones y precios sujetos a disponibilidad; confirma tu cotización por este medio.");
+  lineas.push("📍 Av. Marco Subía y calle Tungurahua, Latacunga, Cotopaxi.");
+  lineas.push("📲 WhatsApp VOLTEX: 096 295 7080");
+  return lineas.join("\n");
+}
+function telefonoWhatsApp(telefono){
+  var tel = String(telefono || "").replace(/\D/g, "");
+  if(/^593\d{9}$/.test(tel)) return tel;
+  if(/^0\d{9}$/.test(tel)) return "593" + tel.slice(1);
+  if(/^9\d{8}$/.test(tel)) return "593" + tel;
+  return "";
+}
+function renderCategoriasCotizar(){
+  var cont = $("cotizarCategorias");
+  if(!cont) return;
+  cont.innerHTML = categoriasCobrar(DB.productos).map(function(cat){
+    var n = DB.productos.filter(function(p){ return sinTildes(p.cat) === sinTildes(cat); }).length;
+    return '<button type="button" data-categoria-cot="' + esc(cat) + '"' +
+      (sinTildes(cat) === sinTildes(cotizarCategoria) ? ' class="activa"' : "") + ">" +
+      esc(cat) + " (" + n + ")</button>";
+  }).join("");
+}
+function ejecutarBusquedaCotizar(){
+  var texto = $("cotInput").value;
+  var res = buscarProductosCobrar(DB.productos, cotizarModo, texto, cotizarCategoria);
+  var info = $("cotInfo");
+  if(cotizarModo === "categoria" && !cotizarCategoria && !sinTildes(texto)){
+    info.textContent = "Toca una categoría para ver sus productos, o escribe parte del nombre de la categoría y toca Buscar.";
+    $("cotizarResultados").innerHTML = "";
+    return;
+  }
+  if(cotizarModo !== "categoria" && !sinTildes(texto)){
+    info.textContent = cotizarModo === "codigo"
+      ? "Escribe el código (completo o una parte) y toca Buscar."
+      : "Escribe parte de la descripción y toca Buscar.";
+    $("cotizarResultados").innerHTML = "";
+    return;
+  }
+  info.textContent = res.length
+    ? res.length + (res.length === 1 ? " producto encontrado." : " productos encontrados.") +
+      (res.length > 30 ? " Se muestran los primeros 30; afina la búsqueda." : "")
+    : "Sin resultados. Revisa lo escrito o prueba otro modo de búsqueda.";
+  $("cotizarResultados").innerHTML = res.slice(0, 30).map(function(p){
+    return '<div class="resultado"><div class="datos">' +
+      '<div class="nombre">' + esc(p.name) + "</div>" +
+      '<div class="info">Código: ' + esc(p.code || "—") + " · " + esc(p.cat || "Sin categoría") +
+      " · Stock: " + (p.stock || 0) + ((p.stock || 0) <= 0 ? ' <span class="alerta">sin stock</span>' : "") + "</div>" +
+      '<div class="precios"><span class="lista">' + fmt(precioLista(p.price)) + '</span> ' +
+      '<span class="condesc">' + fmt(p.price) + " con descuento</span></div></div>" +
+      '<button class="btn verde" type="button" data-agregar-cot="' + p.id + '">Agregar</button></div>';
+  }).join("");
+}
+function ponerModoCotizar(modoNuevo){
+  cotizarModo = modoNuevo;
+  $("cotizarModos").querySelectorAll("button[data-modo-cot]").forEach(function(b){
+    b.classList.toggle("activa", b.dataset.modoCot === modoNuevo);
+  });
+  $("cotizarCategorias").classList.toggle("oculto", modoNuevo !== "categoria");
+  $("cotInput").placeholder =
+    modoNuevo === "codigo" ? "Escribe el código…" :
+    modoNuevo === "categoria" ? "O escribe la categoría…" : "Escribe la descripción…";
+  if(modoNuevo === "categoria"){ renderCategoriasCotizar(); ejecutarBusquedaCotizar(); }
+  else if(sinTildes($("cotInput").value)) ejecutarBusquedaCotizar();
+  else { $("cotizarResultados").innerHTML = ""; $("cotInfo").textContent = ""; }
+}
+function agregarACotizacion(item){
+  var existente = cotizacion.find(function(it){ return it.pid && item.pid && it.pid === item.pid; });
+  if(existente) existente.qty++;
+  else cotizacion.push(Object.assign({ qty: 1 }, item));
+  renderCotizacion();
+}
+function renderCotizacion(){
+  if(!$("cotTable")) return;
+  $("cotTable").innerHTML = cotizacion.length ? cotizacion.map(function(it, i){
+    return "<tr><td>" + esc(it.name) + (it.code ? ' <span class="info">(' + esc(it.code) + ")</span>" : "") + "</td>" +
+      "<td>" + (it.pid ? "<span class='lista'>" + fmt(precioLista(it.price)) + "</span>" : fmt(it.price)) + "</td>" +
+      "<td><span class='condesc'>" + fmt(it.price) + "</span></td>" +
+      '<td><button class="btn mini gris" data-cot="menos" data-i="' + i + '">−</button> ' + it.qty +
+      ' <button class="btn mini gris" data-cot="mas" data-i="' + i + '">+</button></td>' +
+      "<td><b>" + fmt(it.price * it.qty) + "</b></td>" +
+      '<td><button class="btn mini rojo" data-cot="quitar" data-i="' + i + '">Quitar</button></td></tr>';
+  }).join("") : '<tr><td colspan="6" class="info">Cotización vacía. Busca un producto y toca Agregar.</td></tr>';
+  $("cotResumen").innerHTML = cotizacion.length
+    ? "<b>Total cotización (con descuento): " + fmt(totalCotizacion(cotizacion)) + "</b>" +
+      (cotizacion.some(function(it){ return !it.pid; }) ? "" :
+       '<br><span class="info">Instalación se cotiza según vehículo.</span>')
+    : "";
+}
+function cotizacionActualTexto(){
+  if(!cotizacion.length){ $("cotAccionInfo").textContent = "⚠ Agrega al menos un producto o servicio a la cotización."; return ""; }
+  return textoCotizacion(cotizacion, $("cot-cliente").value.trim());
+}
+
+/* ============================================================
    Ventas y voucher 80mm
    ============================================================ */
 /* Bloque Cliente del voucher. Ventas viejas sin cliente = consumidor final. */
@@ -1604,6 +1877,7 @@ function clienteTicketHTML(v){
   var c = v && v.cliente;
   if(c && c.tipo === "factura"){
     return "<div>Cliente: " + esc(c.nombres) + "<br>Cédula: " + esc(c.cedula) +
+      (c.telefono ? "<br>Teléfono: " + esc(c.telefono) : "") +
       "<br>Dirección: " + esc(c.direccion) + "<br>Correo: " + esc(c.correo) + "</div>";
   }
   return "<div>Cliente: Consumidor final</div>";
@@ -1893,6 +2167,7 @@ function conectarEventos(){
     var r = validarDatosFactura({
       nombres: $("factura-nombres").value,
       cedula: $("factura-cedula").value,
+      telefono: $("factura-telefono").value,
       direccion: $("factura-direccion").value,
       correo: $("factura-correo").value
     });
@@ -1971,6 +2246,86 @@ function conectarEventos(){
     if(!/INPUT|TEXTAREA|SELECT|BUTTON|A/.test(e.target.tagName)) enfocarEscaneo();
   });
 
+
+  /* Cotizar (administrador y vendedor, sin costos) */
+  $("btnBuscarCotizar").addEventListener("click", ejecutarBusquedaCotizar);
+  $("cotizarModos").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-modo-cot]"); if(!btn) return;
+    ponerModoCotizar(btn.dataset.modoCot);
+  });
+  $("cotizarCategorias").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-categoria-cot]"); if(!btn) return;
+    cotizarCategoria = sinTildes(cotizarCategoria) === sinTildes(btn.dataset.categoriaCot) ? "" : btn.dataset.categoriaCot;
+    renderCategoriasCotizar();
+    ejecutarBusquedaCotizar();
+  });
+  var buscarCotTimer = null;
+  $("cotInput").addEventListener("input", function(){
+    clearTimeout(buscarCotTimer);
+    buscarCotTimer = setTimeout(function(){
+      var valor = $("cotInput").value;
+      if(sinTildes(valor).length >= 2 || cotizarModo === "categoria") ejecutarBusquedaCotizar();
+      else if(!sinTildes(valor)){ $("cotizarResultados").innerHTML = ""; }
+    }, 300);
+  });
+  $("cotInput").addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); ejecutarBusquedaCotizar(); }
+  });
+  $("cotizarResultados").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-agregar-cot]"); if(!btn) return;
+    var p = productoPorId(btn.dataset.agregarCot);
+    if(p){
+      agregarACotizacion({ pid: p.id, name: p.name, code: p.code, price: p.price });
+      $("cotInfo").textContent = "✔ " + p.name + " agregado a la cotización.";
+    }
+  });
+  $("btnAddServicioCot").addEventListener("click", function(){
+    var nombre = $("cot-svc-name").value.trim() || "Servicio / instalación";
+    var precio = parseMoney($("cot-svc-price").value);
+    if(!(precio > 0)){ alert("Escribe el precio del servicio."); return; }
+    agregarACotizacion({ pid: null, name: nombre, code: "", price: precio });
+    $("cot-svc-name").value = ""; $("cot-svc-price").value = "";
+  });
+  $("cotTable").addEventListener("click", function(e){
+    var btn = e.target.closest("button[data-cot]"); if(!btn) return;
+    var i = Number(btn.dataset.i);
+    if(btn.dataset.cot === "mas") cotizacion[i].qty++;
+    if(btn.dataset.cot === "menos"){ cotizacion[i].qty--; if(cotizacion[i].qty <= 0) cotizacion.splice(i, 1); }
+    if(btn.dataset.cot === "quitar") cotizacion.splice(i, 1);
+    renderCotizacion();
+  });
+  $("btnCopiarCotizacion").addEventListener("click", function(){
+    var texto = cotizacionActualTexto(); if(!texto) return;
+    copiarTexto(texto, "cotAccionInfo", "✔ Cotización copiada. Pégala en WhatsApp.", "cotTexto");
+  });
+  $("btnWhatsAppCotizacion").addEventListener("click", function(){
+    var texto = cotizacionActualTexto(); if(!texto) return;
+    var tel = telefonoWhatsApp($("cot-telefono").value);
+    var url = tel ? "https://wa.me/" + tel + "?text=" + encodeURIComponent(texto)
+                  : "https://wa.me/?text=" + encodeURIComponent(texto);
+    window.open(url, "_blank");
+  });
+  $("btnLimpiarCotizacion").addEventListener("click", function(){
+    cotizacion = [];
+    ["cot-cliente","cot-telefono","cot-svc-name","cot-svc-price","cotInput"].forEach(function(id){ $(id).value = ""; });
+    $("cotizarResultados").innerHTML = ""; $("cotInfo").textContent = ""; $("cotAccionInfo").textContent = "";
+    $("cotTexto").value = ""; $("cotTexto").classList.add("oculto");
+    renderCotizacion();
+  });
+
+  /* Clientes (solo administrador) */
+  $("clientesBuscar").addEventListener("input", renderClientes);
+  $("btnExportarClientes").addEventListener("click", function(){
+    if(!esAdmin()) return;
+    descargar("clientes-voltex.csv", clientesACSV(clientesFiltrados()), "text/csv;charset=utf-8");
+  });
+  $("btnCopiarTelefonos").addEventListener("click", function(){
+    if(!esAdmin()) return;
+    var telefonos = telefonosClientes(clientesFiltrados());
+    if(!telefonos){ $("clientesInfo").textContent = "Todavía no hay teléfonos de clientes para copiar."; return; }
+    copiarTexto(telefonos, "clientesInfo", "✔ Teléfonos copiados para tu lista de difusión de WhatsApp.", "clientesTexto");
+  });
+
   $("salesTable").addEventListener("click", function(e){
     var btn = e.target.closest("button[data-venta]"); if(!btn) return;
     var v = DB.ventas.find(function(x){ return x.id === btn.dataset.id; });
@@ -2012,7 +2367,9 @@ if(typeof module !== "undefined" && module.exports){
                      precioLista: precioLista, listaDeLinea: listaDeLinea, LISTA_PORCENTAJE: LISTA_PORCENTAJE,
                      parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt,
                      precioPromocional: precioPromocional, mensajePromocion: mensajePromocion, totalesVenta: totalesVenta,
-                     validarDatosFactura: validarDatosFactura, clienteTicketHTML: clienteTicketHTML, ticketHTML: ticketHTML };
+                     validarDatosFactura: validarDatosFactura, clienteTicketHTML: clienteTicketHTML, ticketHTML: ticketHTML,
+                     clientesDesdeVentas: clientesDesdeVentas, clientesACSV: clientesACSV, telefonosClientes: telefonosClientes,
+                     textoCotizacion: textoCotizacion, totalCotizacion: totalCotizacion, telefonoWhatsApp: telefonoWhatsApp };
 }
 </script>
 <script>
