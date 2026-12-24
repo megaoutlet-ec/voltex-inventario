@@ -130,6 +130,21 @@
   .catAgregar input{flex:1 1 190px;min-width:0;min-height:48px}
   .catAgregar button{flex:1 1 150px;min-height:48px}
   @media (min-width:561px){#catOverlay{align-items:center;padding:18px}#catPanel{border-radius:16px}}
+  /* Facturación al cobrar: consumidor final o factura con datos */
+  #facturaOverlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:80;display:none;align-items:flex-end;justify-content:center;padding:0}
+  #facturaOverlay.abierto{display:flex}
+  #facturaPanel{background:var(--panel);border:1px solid var(--azul);border-radius:16px 16px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px;box-shadow:0 -8px 40px rgba(0,144,255,.35)}
+  #facturaPanel h3{margin:0 0 4px;font-size:21px}
+  .facturaOpciones{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+  .facturaOpciones button{flex:1 1 200px;min-height:56px;font-size:17px}
+  .facturaOpciones button.seleccionada{outline:3px solid var(--amarillo);outline-offset:1px}
+  #facturaCampos{margin-top:12px;border-top:1px solid var(--borde);padding-top:14px}
+  #facturaCampos .campo{margin-bottom:12px}
+  #facturaCampos input{width:100%;min-height:50px;font-size:16px}
+  #facturaError{color:#ff7b72;font-weight:bold;min-height:20px;margin:6px 0 2px}
+  .facturaBotones{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .facturaBotones button{flex:1 1 180px;min-height:52px;font-size:16px}
+  @media (min-width:561px){#facturaOverlay{align-items:center;padding:18px}#facturaPanel{border-radius:16px}}
   @media (max-width:560px){
     main{padding:10px} section.tab{padding:12px} nav{padding:10px 10px 0}
     nav button{padding:11px 13px;font-size:15px}
@@ -345,6 +360,28 @@
       <input id="cat-nueva" placeholder="Nombre de la nueva categoría" aria-label="Nueva categoría">
       <button class="btn verde" id="btnAgregarCategoria" type="button">➕ Añadir categoría</button>
       <button class="btn gris" id="btnCerrarCategorias" type="button">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="facturaOverlay" role="dialog" aria-modal="true" aria-labelledby="facturaTitulo">
+  <div id="facturaPanel">
+    <h3 id="facturaTitulo">🧾 Datos de facturación</h3>
+    <div class="info">¿Cómo va esta venta? Elige una opción para completar el cobro.</div>
+    <div class="facturaOpciones">
+      <button class="btn verde" id="btnConsumidorFinal" type="button">👤 Consumidor final</button>
+      <button class="btn" id="btnFacturaDatos" type="button">🧾 Factura con datos</button>
+    </div>
+    <div id="facturaCampos" class="oculto">
+      <div class="campo"><label for="factura-nombres">Nombres</label><input id="factura-nombres" autocomplete="name" placeholder="Nombres y apellidos"></div>
+      <div class="campo"><label for="factura-cedula">Número de cédula</label><input id="factura-cedula" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="10 dígitos"></div>
+      <div class="campo"><label for="factura-direccion">Dirección</label><input id="factura-direccion" autocomplete="street-address" placeholder="Dirección del cliente"></div>
+      <div class="campo"><label for="factura-correo">Correo electrónico</label><input id="factura-correo" type="email" inputmode="email" autocomplete="email" placeholder="cliente@correo.com"></div>
+    </div>
+    <div id="facturaError" role="alert"></div>
+    <div class="facturaBotones">
+      <button class="btn verde oculto" id="btnConfirmarCobro" type="button">✔ Confirmar cobro</button>
+      <button class="btn gris" id="btnCancelarCobro" type="button">Cancelar</button>
     </div>
   </div>
 </div>
@@ -1424,8 +1461,21 @@ function abrirCamara(){
     })
     .catch(function(e){ if(camaraLeyendo) errorCamara(e); });
 }
-function cobrar(){
-  if(!carrito.length){ alert("El carrito está vacío."); return; }
+/* Datos de facturación al cobrar: consumidor final o factura con datos.
+   validarDatosFactura es pura (sin DOM) para poder probarla en Node. */
+function validarDatosFactura(datos){
+  datos = datos || {};
+  var nombres = String(datos.nombres || "").trim();
+  var cedula = String(datos.cedula || "").replace(/[\s-]/g, "");
+  var direccion = String(datos.direccion || "").trim();
+  var correo = String(datos.correo || "").trim();
+  if(!nombres) return { ok: false, campo: "factura-nombres", mensaje: "Escribe los nombres del cliente." };
+  if(!/^\d{10}$/.test(cedula)) return { ok: false, campo: "factura-cedula", mensaje: "La cédula debe tener 10 dígitos." };
+  if(!direccion) return { ok: false, campo: "factura-direccion", mensaje: "Escribe la dirección del cliente." };
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return { ok: false, campo: "factura-correo", mensaje: "Escribe un correo electrónico válido." };
+  return { ok: true, cliente: { tipo: "factura", nombres: nombres, cedula: cedula, direccion: direccion, correo: correo } };
+}
+function construirVenta(cliente, metodoPago){
   var venta = {
     id: nuevoId(),
     num: siguienteNumVenta(),
@@ -1433,10 +1483,38 @@ function cobrar(){
     items: carrito.map(function(it){ return { pid: it.pid || null, name: it.name, code: it.code || "", price: it.price, listPrice: listaDeLinea(it), qty: it.qty }; }),
     descuento: descuentoAplicado ? totalesVenta(carrito, true).descuento : 0,
     total: totalesVenta(carrito, descuentoAplicado).total,
-    pay: $("payMethod").value,
+    pay: metodoPago,
+    cliente: cliente,
     voided: false
   };
   if(descuentoAplicado) venta.subtotalLista = totalesVenta(carrito, true).sinDescuento;
+  return venta;
+}
+var cobroEnCurso = false;
+function abrirDatosFacturacion(){
+  if(!carrito.length){ alert("El carrito está vacío."); return; }
+  $("facturaCampos").classList.add("oculto");
+  $("btnConfirmarCobro").classList.add("oculto");
+  $("btnFacturaDatos").classList.remove("seleccionada");
+  $("facturaError").textContent = "";
+  $("facturaOverlay").classList.add("abierto");
+  $("btnConsumidorFinal").focus();
+}
+function cerrarDatosFacturacion(){
+  $("facturaOverlay").classList.remove("abierto");
+}
+function mostrarCamposFactura(){
+  $("facturaCampos").classList.remove("oculto");
+  $("btnConfirmarCobro").classList.remove("oculto");
+  $("btnFacturaDatos").classList.add("seleccionada");
+  $("facturaError").textContent = "";
+  $("factura-nombres").focus();
+}
+function completarCobro(cliente){
+  if(cobroEnCurso || !carrito.length) return;
+  cobroEnCurso = true;
+  cerrarDatosFacturacion();
+  var venta = construirVenta(cliente, $("payMethod").value);
   venta.items.forEach(function(it){
     if(!it.pid) return;
     var p = productoPorId(it.pid);
@@ -1446,9 +1524,14 @@ function cobrar(){
   persistirVenta(venta).catch(function(e){ alert("La venta se registró en pantalla pero no se pudo guardar: " + e.message); });
   carrito = [];
   descuentoAplicado = false;
+  ["factura-nombres", "factura-cedula", "factura-direccion", "factura-correo"].forEach(function(id){ $(id).value = ""; });
   renderTodo();
   imprimirVoucher(venta);
+  cobroEnCurso = false;
   enfocarEscaneo();
+}
+function cobrar(){
+  abrirDatosFacturacion();
 }
 
 /* Captura global de pistola (guía 9.3): ráfaga rápida de teclas.
@@ -1474,6 +1557,7 @@ function procesarRafaga(conEnter, destino){
   return true;
 }
 if(typeof document !== "undefined") document.addEventListener("keydown", function(e){
+  if($("facturaOverlay").classList.contains("abierto")) return; // escribiendo datos del cliente: nada de pistola
   if(!$("tab-cobrar").classList.contains("activa")) return;
   if(e.key === "Enter"){
     if(e.target.id === "scanInput"){
@@ -1515,6 +1599,15 @@ if(typeof document !== "undefined") document.addEventListener("keydown", functio
 /* ============================================================
    Ventas y voucher 80mm
    ============================================================ */
+/* Bloque Cliente del voucher. Ventas viejas sin cliente = consumidor final. */
+function clienteTicketHTML(v){
+  var c = v && v.cliente;
+  if(c && c.tipo === "factura"){
+    return "<div>Cliente: " + esc(c.nombres) + "<br>Cédula: " + esc(c.cedula) +
+      "<br>Dirección: " + esc(c.direccion) + "<br>Correo: " + esc(c.correo) + "</div>";
+  }
+  return "<div>Cliente: Consumidor final</div>";
+}
 function ticketHTML(v){
   var fecha = new Date(v.date);
   var subLista = 0;
@@ -1533,6 +1626,7 @@ function ticketHTML(v){
     "<div class='centro'>TECNOLOGÍA AUTOMOTRIZ<br>Tu vehículo en las mejores manos<br>WhatsApp 096 295 7080</div>" +
     "<div class='linea'></div>" +
     "<div>Comprobante N.º " + v.num + "<br>" + fecha.toLocaleDateString("es-EC") + " " + fecha.toLocaleTimeString("es-EC") + "</div>" +
+    "<div class='linea'></div>" + clienteTicketHTML(v) +
     "<div class='linea'></div><table>" + filas + "</table><div class='linea'></div>" + filasTotales +
     "<div class='total'>TOTAL: " + fmt(v.total) + "</div>" +
     "<div>Pago: " + esc(v.pay) + "</div>" +
@@ -1546,6 +1640,7 @@ function renderVentas(){
   var ventas = DB.ventas.slice().sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
   $("salesTable").innerHTML = ventas.length ? ventas.map(function(v){
     var detalle = v.items.map(function(it){ return it.qty + " x " + esc(it.name); }).join("<br>")
+      + "<br><span class='info'>" + (v.cliente && v.cliente.tipo === "factura" ? "Cliente: " + esc(v.cliente.nombres) + " · " + esc(v.cliente.cedula) : "Cliente: Consumidor final") + "</span>"
       + (v.descuento > 0 ? "<br><span class='condesc'>Descuento (" + LISTA_PORCENTAJE + "%): −" + fmt(v.descuento) + "</span>" : "");
     return "<tr" + (v.voided ? ' style="opacity:.45;text-decoration:line-through"' : "") + ">" +
       "<td>" + v.num + "</td><td>" + new Date(v.date).toLocaleString("es-EC") + "</td>" +
@@ -1786,6 +1881,35 @@ function conectarEventos(){
 
   /* Cobrar */
   $("btnCobrar").addEventListener("click", cobrar);
+  $("btnConsumidorFinal").addEventListener("click", function(){
+    completarCobro({ tipo: "consumidor_final" });
+  });
+  $("btnFacturaDatos").addEventListener("click", mostrarCamposFactura);
+  $("btnCancelarCobro").addEventListener("click", function(){
+    cerrarDatosFacturacion();
+    enfocarEscaneo();
+  });
+  $("btnConfirmarCobro").addEventListener("click", function(){
+    var r = validarDatosFactura({
+      nombres: $("factura-nombres").value,
+      cedula: $("factura-cedula").value,
+      direccion: $("factura-direccion").value,
+      correo: $("factura-correo").value
+    });
+    if(!r.ok){
+      $("facturaError").textContent = "⚠ " + r.mensaje;
+      $(r.campo).focus();
+      return;
+    }
+    completarCobro(r.cliente);
+  });
+  $("facturaOverlay").addEventListener("keydown", function(e){
+    if(e.key === "Escape"){ cerrarDatosFacturacion(); enfocarEscaneo(); }
+    if(e.key === "Enter" && /INPUT/.test(e.target.tagName)){
+      e.preventDefault();
+      $("btnConfirmarCobro").click();
+    }
+  });
   $("btnDescuento").addEventListener("click", function(){
     descuentoAplicado = !descuentoAplicado;
     renderCarrito();
@@ -1887,7 +2011,8 @@ if(typeof module !== "undefined" && module.exports){
     eliminarCategoriaDeLista: eliminarCategoriaDeLista, conteoPorCategoria: conteoPorCategoria,
                      precioLista: precioLista, listaDeLinea: listaDeLinea, LISTA_PORCENTAJE: LISTA_PORCENTAJE,
                      parseCSV: parseCSV, productosACSV: productosACSV, parseMoney: parseMoney, fmt: fmt,
-                     precioPromocional: precioPromocional, mensajePromocion: mensajePromocion, totalesVenta: totalesVenta };
+                     precioPromocional: precioPromocional, mensajePromocion: mensajePromocion, totalesVenta: totalesVenta,
+                     validarDatosFactura: validarDatosFactura, clienteTicketHTML: clienteTicketHTML, ticketHTML: ticketHTML };
 }
 </script>
 <script>
